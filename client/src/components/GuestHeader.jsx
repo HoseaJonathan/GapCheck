@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-/** Top bar for the signed-out screens: landing, login, and register. */
+/** Top bar for the login and register screens. The landing page has its own (LandingNav). */
 export default function GuestHeader() {
   return (
     <header className="topbar">
