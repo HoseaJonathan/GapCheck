@@ -1,0 +1,3 @@
+# Judge0 reads judge0.conf inside Linux containers; CRLF from a Windows checkout would
+# append a carriage return to every value (for example "true" + CR).
+judge0/** text eol=lf
