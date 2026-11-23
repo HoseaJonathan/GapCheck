@@ -61,9 +61,12 @@ simulasi. Yang perlu kalian lakukan setelah `git pull`:
    `JUDGE0_AUTH_HEADERS`) punya nilai bawaan yang benar; lihat
    `server/.env.example`. Kalau `JUDGE_MODE` kosong, server memakai Judge0, tidak
    pernah diam-diam memakai penilai palsu.
-4. **Cek Judge0 siap:** `npm run judge:check` di `server/`. Hasilnya tabel 18
+4. **Cek Judge0 siap:** `npm run judge:check` di `server/`. Hasilnya tabel 20
    pemeriksaan (solusi referensi 8 soal harus Accepted, template tidak, infinite
-   loop harus Time Limit Exceeded). Semua harus `OK`.
+   loop harus Time Limit Exceeded, cetakan debug tidak memengaruhi nilai). Semua
+   harus `OK`. Setelah `git pull`, jalankan juga `npm run seed`: isi soal
+   `questions-difficulty-filter` berubah, dan `judge:check` membaca soal dari kode,
+   bukan dari database.
 
 Hal yang perlu diketahui:
 
@@ -75,7 +78,8 @@ Hal yang perlu diketahui:
   mengenal `??` padahal modul mengajarkannya. Image di `judge0/Dockerfile`
   menambahkan Node 22.20.0 dan Express 4.21.2.
 - **Kalau Judge0 mati saat tes,** submission tidak dinilai salah: siswa melihat
-  "Penilai kode sedang tidak tersedia" dan boleh mengirim ulang. Server juga
+  "Penilai kode sedang tidak tersedia", boleh mengirim ulang, atau menekan
+  "Lewati soal ini" lalu kembali nanti. Server juga
   mencetak peringatan saat start kalau Judge0 tidak terjangkau.
 - **Kalau kode crash,** siswa melihat pesan error (misalnya SyntaxError beserta
   nomor barisnya). Output yang diharapkan dan isi test case tersembunyi tidak
@@ -253,7 +257,7 @@ setelah dinyalakan.
 - [ ] Jalankan ulang `npm run seed` (di `server/`) tepat sebelum demo, supaya
   data hosea kembali ke sesi kanonik 168/290.
 - [ ] Jalankan `npm run judge:check` (di `server/`) sebelum demo dan sebelum
-  setiap sesi responden: semua 18 pemeriksaan harus `OK`.
+  setiap sesi responden: semua 20 pemeriksaan harus `OK`.
 - [ ] Jangan membuka layar Assessment sebagai hosea sebelum atau saat demo hasil.
   Setiap kunjungan membuka sesi baru; sesi itu bisa kedaluwarsa, selesai
   otomatis, lalu menggantikan hasil kanonik di Result, Progress, dan Overview.
@@ -329,7 +333,7 @@ grafik riwayat punya lima titik. Sesi kelima adalah sesi nyata yang dihitung dar
 cd server && npm test
 ```
 
-235 test: fixture kanonik 168/290 = 57.93% → beginner, boundary value 40/41/70/71,
+243 test: fixture kanonik 168/290 = 57.93% → beginner, boundary value 40/41/70/71,
 partisi ekuivalensi 0 dan 100, sesi kosong, soal MCQ, run yang tidak selesai,
 model Mongoose, seed, auth, sesi asesmen (termasuk auto-finish saat waktu habis
 dan penguncian asesmen ulang), modul, view hasil/progres, aturan belajar murni

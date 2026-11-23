@@ -50,6 +50,18 @@ async function main() {
       run: () => grade(filter, reference(filter.slug).replace('{', "{ console.log('debug');")),
       ok: (g) => g.verdict === 'Accepted',
     },
+    {
+      slug: filter.slug,
+      check: 'console.dir + stdout.write tetap Accepted',
+      run: () => grade(filter, reference(filter.slug).replace('{', "{ console.dir(users); process.stdout.write('dbg\\n');")),
+      ok: (g) => g.verdict === 'Accepted',
+    },
+    {
+      slug: filter.slug,
+      check: 'timer yang tertinggal tetap Accepted',
+      run: () => grade(filter, `setInterval(() => {}, 1000);\n${reference(filter.slug)}`),
+      ok: (g) => g.verdict === 'Accepted',
+    },
   ];
 
   const rows = [];

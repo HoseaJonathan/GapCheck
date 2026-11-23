@@ -584,8 +584,16 @@ ulang.
   mendapat driver (`server/src/judge/drivers/<slug>.js`) yang menulis kode siswa
   ke `solution.js`, memanggil fungsinya dengan input test case, lalu mencetak
   satu baris output kanonik. Nomor baris di pesan error merujuk ke kode siswa.
-- `console.log` siswa dialihkan ke stderr, sehingga cetakan debug tidak merusak
-  output yang dibandingkan.
+- Semua cara siswa mencetak (`console.*`, termasuk `console.dir`, dan
+  `process.stdout.write`) dialihkan ke stderr, sehingga cetakan debug tidak
+  merusak output yang dibandingkan. Driver keluar tepat setelah mencetak
+  hasilnya, sehingga timer yang tertinggal di kode siswa tidak mengubah jawaban
+  benar menjadi Time Limit Exceeded.
+- Untuk `array-utils` dan `group-by-key`, urutan key objek hasil tidak dinilai
+  (driver mengurutkan key sebelum mencetak). Ketentuan soal tidak menyebut
+  urutan key.
+- Di `retry-with-backoff`, `util.promisify(setTimeout)` sebagai `sleep` tetap
+  dicatat jedanya.
 - `expected_output` **tidak** dikirim ke Judge0. Server membandingkan stdout dan
   `expected_output` setelah spasi/baris kosong di akhir dipangkas
   (`trimEnd`), lalu harus sama persis.
@@ -607,6 +615,11 @@ ulang.
   deskripsinya menyebut modul `./questions-data` berisi array
   `{ slug, difficulty, is_published }`. Ketentuan dan test case tidak berubah.
   Catat perubahan ini kalau BAB 3 memuat isi soal.
+- **Data uji driver mengikuti bunyi soal.** Ketentuan 2 ("kembalikan hanya soal
+  dengan difficulty itu") tidak menyebut `is_published`; hanya ketentuan 1 (tanpa
+  parameter) yang menyebutnya. Satu-satunya soal draft di data driver karena itu
+  ber-difficulty `hard`, yang tidak dipakai test case mana pun untuk filter.
+  Handler yang menyaring draft hanya saat tanpa parameter tetap lulus semua kasus.
 
 ### I5. Saat Judge0 tidak tersedia
 
@@ -614,7 +627,13 @@ ulang.
   terjangkau, menolak batch, gagal internal (status 13/14), atau belum selesai
   dalam 20 detik. Submission **tidak disimpan**, jadi skor tidak berubah, dan
   layar asesmen meminta siswa mengirim ulang. Tombol "Submit and continue" tidak
-  pindah soal.
+  pindah soal; tombol "Lewati soal ini" muncul agar siswa bisa lanjut ke soal
+  lain (termasuk MCQ yang tidak butuh Judge0) dan kembali nanti.
+- Penilaian butuh beberapa detik. Kalau sesi selesai (timer habis atau "Selesai")
+  saat kode masih dinilai, server membalas 409 `session_finished` dan tidak
+  menyimpan submission itu, karena skor sesi sudah dikunci. Klien menunggu submit
+  yang sedang berjalan sebelum menyelesaikan sesi, jadi jawaban yang dikirim
+  sebelum batas waktu tetap tersimpan.
 - Kalau `JUDGE_MODE` kosong, server memakai Judge0. Penilai palsu hanya aktif
   dengan `JUDGE_MODE=fake` (unit test), dan server mencetak peringatan saat itu.
 
@@ -629,7 +648,10 @@ ulang.
   tersembunyi."). Path sandbox, kode driver, frame Node internal, dan cetakan
   debug siswa dibuang; panjangnya paling banyak 10 baris / 600 karakter.
 - Output siswa dan output yang diharapkan tidak pernah ditampilkan di
-  diagnostik. Latihan coding di modul nanti boleh memberi umpan balik lebih
+  diagnostik.
+- Token Judge0 (`judge0_token`, `judge0_tokens`) tidak pernah dikirim ke klien.
+  Judge0 lokal tidak memakai autentikasi, dan sebuah token membuka stdin test
+  case-nya di Judge0, termasuk test case tersembunyi. Latihan coding di modul nanti boleh memberi umpan balik lebih
   lengkap.
 
 ### I7. Ancaman validitas yang tersisa
@@ -664,5 +686,5 @@ ulang.
 | Nama Field | Tipe Data | Keterangan |
 |---|---|---|
 | `error_message` | String | Pesan error yang sudah dibersihkan dari test case terlihat yang crash; ditampilkan saat verdict Runtime Error. |
-| `judge0_tokens` | Array of String | Token Judge0, satu per test case (eksekusi batch). `judge0_token` tetap ada untuk data seed. |
+| `judge0_tokens` | Array of String | Token Judge0, satu per test case (eksekusi batch). `judge0_token` tetap ada untuk data seed. Keduanya hanya dipakai server dan tidak pernah dikirim ke klien. |
 | `language_id` | Number | Kini selalu `1063` (JavaScript, Node.js 22.20.0) untuk soal coding; tidak diisi untuk soal MCQ. |
