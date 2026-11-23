@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import { CLIENT_ORIGIN } from './config.js';
 import { checkOrigin } from './middleware/auth.js';
 import { errorHandler } from './middleware/errors.js';
+import { judgeStatus } from './judge/index.js';
 import authRoutes from './routes/auth.js';
 import questionRoutes from './routes/questions.js';
 import sessionRoutes from './routes/sessions.js';
@@ -29,8 +30,8 @@ export function createApp() {
   app.use(checkOrigin);
   app.use(express.json({ limit: '1mb' }));
 
-  app.get('/health', (req, res) =>
-    res.json({ ok: true, storage: 'mongodb', db: mongoose.connection.readyState }));
+  app.get('/health', async (req, res) =>
+    res.json({ ok: true, storage: 'mongodb', db: mongoose.connection.readyState, judge: await judgeStatus() }));
 
   app.use(authRoutes);
   app.use(questionRoutes);

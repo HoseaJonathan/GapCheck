@@ -12,6 +12,8 @@ import { scoreSubmission } from '../scoring.js';
 import { seed } from '../seed/seed.js';
 import { questions as bank } from '../seed/data/questions.js';
 import { setupTestDb, login } from './helpers.js';
+import { judgeRef, JudgeUnavailableError } from '../judge/index.js';
+import { JUDGE0_LANGUAGE_ID } from '../config.js';
 
 const SLUGS = bank.map((q) => q.slug);
 // Every MCQ is answered with its own key; wrongKey is any other option.
@@ -253,10 +255,59 @@ describe('assessment sessions', () => {
 
     // Indentation and line endings differ from the template, which must not make it count as an answer.
     const submitted_code = `  ${q.base_code.replace(/\n/g, '\r\n')}\n\n`;
-    const res = await submit(hosea, { session_id: body.session._id, question_id: q._id, submitted_code });
-    assert.equal(res.status, 201);
-    assert.notEqual(res.body.verdict, 'Accepted');
-    assert.equal(res.body.points_earned, 0);
+    let judged = 0;
+    const realJudge = judgeRef.judge;
+    judgeRef.judge = async (...args) => { judged += 1; return realJudge(...args); };
+    try {
+      const res = await submit(hosea, { session_id: body.session._id, question_id: q._id, submitted_code });
+      assert.equal(res.status, 201);
+      assert.equal(res.body.verdict, 'Wrong Answer');
+      assert.equal(res.body.passed_cases, 0);
+      assert.equal(res.body.points_earned, 0);
+      assert.equal(res.body.error_message ?? null, null);
+      // The template is never sent to the judge.
+      assert.equal(judged, 0);
+    } finally {
+      judgeRef.judge = realJudge;
+    }
+  });
+
+  it('judge unavailable -> 503 judge_unavailable and nothing stored', async () => {
+    const { body } = await start(hosea);
+    const q = body.questions.find((x) => x.slug === 'filter-active-users');
+    const realJudge = judgeRef.judge;
+    judgeRef.judge = async () => { throw new JudgeUnavailableError('down'); };
+    try {
+      const before = await Submission.countDocuments();
+      const res = await submit(hosea, { session_id: body.session._id, question_id: q._id, submitted_code: 'module.exports = () => [];' });
+      assert.equal(res.status, 503);
+      assert.equal(res.body.reason, 'judge_unavailable');
+      assert.equal(await Submission.countDocuments(), before);
+    } finally {
+      judgeRef.judge = realJudge;
+    }
+  });
+
+  it('code submissions store error_message, judge0_tokens and the configured language', async () => {
+    const { body } = await start(hosea);
+    const q = body.questions.find((x) => x.slug === 'filter-active-users');
+    const realJudge = judgeRef.judge;
+    judgeRef.judge = async () => ({
+      verdict: 'Runtime Error', runtime_ms: 30, memory_kb: 31000, passed_cases: 0, total_cases: 4,
+      cases: [{ name: 'empty array', passed: false, runtime_ms: 30 }], error_message: 'ReferenceError: x is not defined',
+      judge0_tokens: ['t1', 't2'],
+    });
+    try {
+      const res = await submit(hosea, { session_id: body.session._id, question_id: q._id, submitted_code: 'x' });
+      assert.equal(res.status, 201);
+      assert.equal(res.body.error_message, 'ReferenceError: x is not defined');
+      const stored = await Submission.findById(res.body._id).lean();
+      assert.deepEqual(stored.judge0_tokens, ['t1', 't2']);
+      assert.equal(stored.error_message, 'ReferenceError: x is not defined');
+      assert.equal(stored.language_id, JUDGE0_LANGUAGE_ID);
+    } finally {
+      judgeRef.judge = realJudge;
+    }
   });
 
   it('GET /submissions lists only my submissions, newest first', async () => {

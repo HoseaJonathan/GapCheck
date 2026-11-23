@@ -1,8 +1,8 @@
-import { SESSION_DURATION_SECONDS } from '../config.js';
+import { JUDGE0_LANGUAGE_ID, SESSION_DURATION_SECONDS } from '../config.js';
 import { HttpError } from '../errors.js';
 import { bestSubmissions } from '../analytics.js';
 import { classify, scoreSubmission } from '../scoring.js';
-import { fakeJudge0 } from '../judge/fakeJudge0.js';
+import { judgeRef, JudgeUnavailableError } from '../judge/index.js';
 import AssessmentSession from '../models/AssessmentSession.js';
 import Question from '../models/Question.js';
 import Submission from '../models/Submission.js';
@@ -84,19 +84,28 @@ export async function startSession(userId, now = new Date()) {
 const stripWhitespace = (s) => s.replace(/\s/g, '');
 
 /**
- * fakeJudge0 accepts any long enough code, and some starter templates are long
- * enough on their own, so submitting the template untouched would be graded
- * Accepted. It is judged as empty instead. Whitespace is ignored so reindenting
- * or a different line ending does not turn the template into an answer.
+ * The starter template is never sent to the judge: it is graded as Wrong Answer
+ * with no case passed. Judging it would only produce confusing crashes ("x is
+ * not a function"), and fakeJudge0 would accept a long template outright.
+ * Whitespace is ignored so reindenting or a different line ending does not
+ * turn the template into an answer.
  */
 function isUnchangedTemplate(code, question) {
   return typeof code === 'string' && typeof question.base_code === 'string'
     && stripWhitespace(code) === stripWhitespace(question.base_code);
 }
 
+function templateRun(question) {
+  const cases = (question.test_cases || []).map((c) => ({ name: c.name, passed: false, runtime_ms: 0 }));
+  return {
+    verdict: 'Wrong Answer', runtime_ms: 0, memory_kb: 0, passed_cases: 0, total_cases: cases.length,
+    cases, error_message: null, judge0_tokens: [],
+  };
+}
+
 /** Grades one answer inside a session; checks run in a fixed order so each failure has one reason. */
 export async function recordSubmission(userId, body, now = new Date()) {
-  const { session_id, question_id, submitted_code, answer, language_id = 63 } = body || {};
+  const { session_id, question_id, submitted_code, answer } = body || {};
 
   const session = await AssessmentSession.findById(session_id);
   if (!session) throw new HttpError(404, 'unknown_session');
@@ -111,16 +120,27 @@ export async function recordSubmission(userId, body, now = new Date()) {
   const question = await Question.findById(question_id).select('+correct_answer').lean();
   if (!question) throw new HttpError(404, 'unknown_question');
 
-  const run = question.type === 'mcq'
-    ? { verdict: answer === question.correct_answer ? 'Accepted' : 'Wrong Answer', runtime_ms: 0, memory_kb: 0, cases: [] }
-    : fakeJudge0(question, isUnchangedTemplate(submitted_code, question) ? '' : submitted_code);
+  let run;
+  if (question.type === 'mcq') {
+    run = { verdict: answer === question.correct_answer ? 'Accepted' : 'Wrong Answer', runtime_ms: 0, memory_kb: 0, cases: [] };
+  } else if (isUnchangedTemplate(submitted_code, question)) {
+    run = templateRun(question);
+  } else {
+    try {
+      run = await judgeRef.judge(question, submitted_code);
+    } catch (err) {
+      // Not a verdict: nothing is stored, so the score is untouched and the student can send it again.
+      if (err instanceof JudgeUnavailableError) throw new HttpError(503, 'judge_unavailable');
+      throw err;
+    }
+  }
   // Hidden case names reveal what they probe, so only visible per-case results are kept;
-  // fakeJudge0 maps cases in test_cases order, hence the match by index. Counts still include them.
+  // the judge reports cases in test_cases order, hence the match by index. Counts still include them.
   run.cases = run.cases.filter((_, i) => !question.test_cases?.[i]?.is_hidden);
 
   const record = {
     user_id: userId, question_id: question._id, session_id: session._id,
-    submitted_code, answer, language_id, ...run, submitted_at: now,
+    submitted_code, answer, language_id: question.type === 'code' ? JUDGE0_LANGUAGE_ID : undefined, ...run, submitted_at: now,
   };
   record.points_earned = scoreSubmission(record, question);
   return Submission.create(record);
