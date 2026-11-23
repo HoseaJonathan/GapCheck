@@ -143,6 +143,10 @@ export async function recordSubmission(userId, body, now = new Date()) {
     submitted_code, answer, language_id: question.type === 'code' ? JUDGE0_LANGUAGE_ID : undefined, ...run, submitted_at: now,
   };
   record.points_earned = scoreSubmission(record, question);
+  // Judging takes seconds: the timer or "Selesai" may have finished the session meanwhile.
+  // Its score is already fixed then, so storing this row would make Result and the gap analysis disagree.
+  const current = await AssessmentSession.findById(session._id).select('status').lean();
+  if (current?.status !== 'in_progress') throw new HttpError(409, 'session_finished');
   return Submission.create(record);
 }
 
