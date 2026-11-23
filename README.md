@@ -3,10 +3,10 @@
 Prototipe untuk skripsi *Pengembangan Aplikasi Web-Based Assessment Untuk
 Mendeteksi Skill Gap Pemrograman Dalam Web Development*.
 
-Tahap ini memakai MongoDB (Mongoose) untuk seluruh data, tetapi **belum** memakai
-Judge0: eksekusi kode masih disimulasikan oleh `fakeJudge0()`. Bentuk endpoint,
-nama koleksi, nama field, dan fungsi klasifikasi sudah final — sehingga fase
-berikutnya hanya mengganti lapisan eksekusi, bukan kontrak API atau UI.
+Tahap ini memakai MongoDB (Mongoose) untuk seluruh data dan **Judge0
+self-hosted** untuk menilai soal coding di tes diagnostik: kode siswa benar-benar
+dijalankan (Node.js 22) terhadap setiap test case, termasuk yang tersembunyi.
+`fakeJudge0()` hanya dipakai oleh unit test.
 
 Kunci jawaban MCQ dan test case tersembunyi (*hidden*) tidak pernah dikirim ke
 klien. Kuis modul dinilai di server lewat `POST /modules/:id/quiz/attempts`;
@@ -23,8 +23,9 @@ bagian [Menjalankan](#menjalankan) di bawah.
    git clone https://github.com/HoseaJonathan/GapCheck.git
    cd GapCheck
    git checkout feat/mongodb-data-layer
-   docker compose up -d
+   docker compose up -d --build
    ```
+   `--build` membangun image Judge0 sekali (unduhan beberapa GB, beberapa menit).
 3. Terminal kedua, dari folder `GapCheck`:
    ```bash
    cd server
@@ -45,6 +46,42 @@ bagian [Menjalankan](#menjalankan) di bawah.
 5. Buka **http://localhost:5173**, login dengan `hosea@gapcheck.test` atau
    `nadia@gapcheck.test` (password `password123`), lalu ikuti
    [Yang bisa dicoba](#yang-bisa-dicoba).
+
+## Yang berubah untuk anggota kelompok (Judge0)
+
+Soal coding di tes diagnostik sekarang dinilai oleh **Judge0 asli**, bukan lagi
+simulasi. Yang perlu kalian lakukan setelah `git pull`:
+
+1. **Build image Judge0 sekali:** `docker compose up -d --build` di root repo.
+   Pertama kali mengunduh beberapa GB dan butuh beberapa menit. Setelah itu
+   cukup `docker compose up -d` seperti biasa; perintah itu menyalakan MongoDB
+   **dan** Judge0 (container `gapcheck-judge0-*`, port `127.0.0.1:2358`).
+2. **`npm install` di `server/`** (ada devDependency baru untuk tes).
+3. **`.env` lama tetap jalan.** Variabel baru (`JUDGE_MODE`, `JUDGE0_LANGUAGE_ID`,
+   `JUDGE0_AUTH_HEADERS`) punya nilai bawaan yang benar; lihat
+   `server/.env.example`. Kalau `JUDGE_MODE` kosong, server memakai Judge0, tidak
+   pernah diam-diam memakai penilai palsu.
+4. **Cek Judge0 siap:** `npm run judge:check` di `server/`. Hasilnya tabel 18
+   pemeriksaan (solusi referensi 8 soal harus Accepted, template tidak, infinite
+   loop harus Time Limit Exceeded). Semua harus `OK`.
+
+Hal yang perlu diketahui:
+
+- **Tidak perlu mengubah pengaturan Windows/WSL.** Judge0 resmi butuh cgroup v1,
+  sedangkan Docker Desktop memakai cgroup v2; `judge0/judge0.conf` sudah diatur
+  agar sandbox jalan tanpa cgroup. Alasan setiap pengaturan ada di komentar
+  `# Gap Check:` di file itu.
+- **Node.js 22 di dalam Judge0.** Judge0 CE bawaan hanya punya Node 12, yang tidak
+  mengenal `??` padahal modul mengajarkannya. Image di `judge0/Dockerfile`
+  menambahkan Node 22.20.0 dan Express 4.21.2.
+- **Kalau Judge0 mati saat tes,** submission tidak dinilai salah: siswa melihat
+  "Penilai kode sedang tidak tersedia" dan boleh mengirim ulang. Server juga
+  mencetak peringatan saat start kalau Judge0 tidak terjangkau.
+- **Kalau kode crash,** siswa melihat pesan error (misalnya SyntaxError beserta
+  nomor barisnya). Output yang diharapkan dan isi test case tersembunyi tidak
+  pernah ditampilkan.
+- **Batas waktu eksekusi 5 detik** (keputusan A3), dan sandbox tidak punya akses
+  jaringan.
 
 ## Menjalankan
 
@@ -86,11 +123,18 @@ git pull
 Lalu lanjutkan langkah 2–4 di bawah, termasuk `npm install` dan `npm run seed`,
 karena dependency dan data contohnya berubah.
 
-**2. Nyalakan MongoDB** (dari folder root repo, Docker Desktop harus sudah jalan)
+**2. Nyalakan MongoDB dan Judge0** (dari folder root repo, Docker Desktop harus sudah jalan)
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 ```
+
+`--build` hanya perlu pertama kali (dan setelah `judge0/` berubah): perintah ini
+membangun image Judge0 dengan Node.js 22, mengunduh beberapa GB, dan butuh
+beberapa menit. Judge0 berjalan di `127.0.0.1:2358` (container
+`gapcheck-judge0-server-1`, `-workers-1`, `-db-1`, `-redis-1`); server Gap Check
+memakainya untuk menilai soal coding. Tunggu sekitar setengah menit setelah
+container menyala sebelum Judge0 siap menerima kode.
 
 MongoDB 7 berjalan di `localhost:27017` (container `gapcheck-mongo-1`). Datanya
 disimpan di volume Docker `gapcheck_gapcheck-mongo`, jadi tidak hilang saat komputer
@@ -130,7 +174,7 @@ buat akun di `/register`. Klien meneruskan `/api/*` ke server di port
 
 Langkah 1 dan `npm install` tidak perlu diulang. Cukup:
 
-1. buka Docker Desktop, lalu `docker compose up -d` di root repo;
+1. buka Docker Desktop, lalu `docker compose up -d` di root repo (MongoDB dan Judge0);
 2. `npm run dev` di `server/`;
 3. `npm run dev` di `client/`.
 
@@ -196,6 +240,9 @@ mengembalikan semua data ke kondisi awal.
 | `EADDRINUSE` / `Port 5173 is in use` / port 4000 dipakai       | Ada server lain (mungkin salinan repo lain) di port itu. Hentikan dengan Ctrl+C di terminalnya, lalu jalankan ulang.     |
 | Halaman terbuka tetapi data kosong / login gagal                   | Database belum diisi. Jalankan `npm run seed` di `server/`.                                                          |
 | Hasil hosea berubah dari 168/290                                   | Ada sesi asesmen baru yang dibuka sebagai hosea. Jalankan `npm run seed` untuk mengembalikannya.                       |
+| "Penilai kode sedang tidak tersedia" / `judge_unavailable` / peringatan `Judge0 tidak terjangkau` saat server start | Container Judge0 mati atau belum siap. `docker compose up -d` di root repo, tunggu setengah menit, lalu cek dengan `npm run judge:check` di `server/`. |
+| `npm run judge:check` gagal dengan `Internal Error`                 | Sandbox Judge0 tidak bisa jalan: `judge0/judge0.conf` tidak terbaca atau opsi `ENABLE_PER_PROCESS_AND_THREAD_*` hilang. Pastikan file itu tidak diubah, lalu `docker compose up -d --force-recreate judge0-server judge0-workers`. |
+| `npm run judge:check`: `language with id 1063 doesn't exist`        | Image Judge0 lama atau belum di-build. Jalankan `docker compose up -d --build`. |
 
 Untuk mematikan MongoDB: `docker compose down` (data tetap ada). Untuk
 menghapus datanya juga: `docker compose down -v`, lalu `npm run seed` lagi
@@ -205,6 +252,8 @@ setelah dinyalakan.
 
 - [ ] Jalankan ulang `npm run seed` (di `server/`) tepat sebelum demo, supaya
   data hosea kembali ke sesi kanonik 168/290.
+- [ ] Jalankan `npm run judge:check` (di `server/`) sebelum demo dan sebelum
+  setiap sesi responden: semua 18 pemeriksaan harus `OK`.
 - [ ] Jangan membuka layar Assessment sebagai hosea sebelum atau saat demo hasil.
   Setiap kunjungan membuka sesi baru; sesi itu bisa kedaluwarsa, selesai
   otomatis, lalu menggantikan hasil kanonik di Result, Progress, dan Overview.
@@ -256,6 +305,10 @@ pesan sesi berakhir dan dikembalikan ke halaman semula setelah masuk.
 | `API_PUBLIC_PREFIX` | tidak | prefiks yang dilihat browser di depan path API (proxy Vite: `/api`); menentukan path cookie refresh |
 | `NODE_ENV`          | tidak | `production` menyalakan flag `Secure` pada cookie dan mematikan akun admin |
 | `PORT`              | tidak | bawaan `4000` |
+| `JUDGE_MODE`        | tidak | `judge0` (bawaan, juga kalau kosong) atau `fake` (penilai palsu, hanya untuk unit test) |
+| `JUDGE0_URL`        | tidak | bawaan `http://localhost:2358` (Judge0 dari `docker-compose.yml`) |
+| `JUDGE0_LANGUAGE_ID`| tidak | bawaan `1063`, bahasa "JavaScript (Node.js 22.20.0)" yang didaftarkan image `judge0/` |
+| `JUDGE0_AUTH_HEADERS` | tidak | objek JSON header tambahan untuk Judge0 lain (token, atau kunci RapidAPI). RapidAPI tidak punya Node 22 dan Express, jadi hanya untuk pengembangan |
 
 Mengganti `JWT_SECRET` membuat semua access token lama tidak sah; pengguna cukup
 login ulang. Tes (`npm test`) membuat secret acak sendiri per run lewat
@@ -276,14 +329,25 @@ grafik riwayat punya lima titik. Sesi kelima adalah sesi nyata yang dihitung dar
 cd server && npm test
 ```
 
-137 test: fixture kanonik 168/290 = 57.93% → beginner, boundary value 40/41/70/71,
+235 test: fixture kanonik 168/290 = 57.93% → beginner, boundary value 40/41/70/71,
 partisi ekuivalensi 0 dan 100, sesi kosong, soal MCQ, run yang tidak selesai,
 model Mongoose, seed, auth, sesi asesmen (termasuk auto-finish saat waktu habis
 dan penguncian asesmen ulang), modul, view hasil/progres, aturan belajar murni
 (`learning.js`: gating, boundary value kelulusan kuis 70%, kelayakan asesmen
 ulang), gating dan kuis bernilai lewat API, serta konten materi (kunci kuis,
-rantai `requires`). Test memakai `mongodb-memory-server`, sehingga
-**run pertama mengunduh binary MongoDB (~70 MB)**; run berikutnya memakai cache.
+rantai `requires`), dan penilai kode: setiap soal coding punya driver, solusi
+referensi lulus semua test case dan template tidak (dijalankan dengan Node
+lokal), pesan error tidak membocorkan path sandbox atau kode driver, verdict per
+kasus, klien Judge0 (poll, batas waktu, server mati), serta 503
+`judge_unavailable` tanpa submission tersimpan. Test memakai
+`mongodb-memory-server`, sehingga **run pertama mengunduh binary MongoDB
+(~70 MB)**; run berikutnya memakai cache. `npm test` tidak butuh Judge0.
+
+Pemeriksaan terhadap Judge0 yang sedang menyala (bukan bagian dari `npm test`):
+
+```bash
+cd server && npm run judge:check
+```
 
 ## Struktur
 
@@ -297,7 +361,11 @@ server/src/models/          model Mongoose: User, Question, Submission, Assessme
 server/src/services/        logika bisnis: sesi, soal, modul (buka/mulai modul, kuis),
                             progression (status modul, kunci, retakeFor), analisis, view
 server/src/routes/          /auth, /questions, /sessions, /submissions, /result, /progress, /modules, /puzzle
-server/src/judge/           fakeJudge0.js — stub Judge0
+server/src/judge/           penilai kode: index.js (judge, mode judge0/fake), judge0Client.js (batch + poll),
+                            grade.js (verdict per kasus), errorMessage.js, program.js + drivers/ (satu
+                            driver per soal), reference/ (solusi referensi), check.js (npm run judge:check),
+                            fakeJudge0.js (hanya untuk unit test)
+judge0/                     image Judge0 1.13.1 + Node 22 + Express 4, judge0.conf
 server/src/data/            puzzle.static.js — data Daily Puzzle statis (sampai keputusan A6)
 server/src/seed/            data contoh dan skrip `npm run seed`
 client/src/styles/tokens.css  design token (warna, skala tipografi, split sans/mono)
@@ -309,12 +377,12 @@ docs/DECISIONS.md           kontradiksi mockup vs BAB 3 + usulan revisi tabel
 
 | Fase                 | Status                                                                                                            |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| 0 Scaffold           | sebagian — docker-compose baru berisi MongoDB; Judge0 belum ditambahkan                                          |
+| 0 Scaffold           | selesai — docker-compose berisi MongoDB dan Judge0                                                               |
 | 1 Design token       | selesai                                                                                                           |
 | 2 Auth               | selesai — bcrypt, access JWT 15 menit + refresh token berotasi di cookie httpOnly, logout mencabut sesi (lihat [Autentikasi](#autentikasi)) |
 | 3 Question bank      | selesai — model Mongoose, 15 soal                                                                                |
 | 4 Diagnostic session | selesai — sesi tersimpan, auto-expire                                                                            |
-| 5 Judge0             | **stub** — `fakeJudge0()` meniru bentuk respons Judge0                                                   |
+| 5 Judge0             | selesai untuk tes diagnostik — Judge0 self-hosted (Node 22), driver per soal, `npm run judge:check`; latihan coding di modul belum ada |
 | 6 Classification     | selesai dan teruji                                                                                                |
 | 7 Learning path      | selesai — penugasan otomatis dari level; modul terkunci berurutan (`requires`) dan asesmen ulang diatur server |
 | 8 Modules + progress | selesai — progres tersimpan, gating dan kuis bernilai (lulus ≥ 70%, ulang tanpa batas) berjalan di server       |
