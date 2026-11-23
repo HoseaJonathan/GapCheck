@@ -1,0 +1,57 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+import { questions as bank } from '../seed/data/questions.js';
+import { buildProgram } from '../judge/program.js';
+import { runLocal } from './judgeLocal.js';
+
+// Drivers run here with the local Node (the same major as the Judge0 image), so the
+// question bank, drivers and reference solutions are checked without Judge0.
+const codeQuestions = bank.filter((q) => q.type === 'code');
+const question = (slug) => codeQuestions.find((q) => q.slug === slug);
+const ref = (slug) => readFileSync(new URL(`../judge/reference/${slug}.js`, import.meta.url), 'utf8');
+
+const SLUGS = ['filter-active-users', 'toggle-class', 'array-utils', 'group-by-key'];
+
+/** Runs code against every case of a question; resolves to per-case { name, ok, stdout, stderr, exitCode }. */
+async function runAll(slug, code) {
+  const program = buildProgram(slug, code);
+  const results = [];
+  for (const c of question(slug).test_cases) {
+    const r = await runLocal(program, c.stdin);
+    results.push({ name: c.name, ok: r.exitCode === 0 && r.stdout.trimEnd() === c.expected_output, ...r });
+  }
+  return results;
+}
+
+for (const slug of SLUGS) {
+  test(`${slug}: reference passes every case`, async () => {
+    for (const r of await runAll(slug, ref(slug))) {
+      assert.ok(r.ok, `${r.name}: exit ${r.exitCode}, stdout ${JSON.stringify(r.stdout)}, stderr ${r.stderr}`);
+    }
+  });
+
+  test(`${slug}: base_code fails at least one case`, async () => {
+    const results = await runAll(slug, question(slug).base_code);
+    assert.ok(results.some((r) => !r.ok), 'the untouched template must not pass every case');
+  });
+}
+
+test('debug console.log in the solution does not break the output', async () => {
+  const code = ref('filter-active-users').replace('{', "{ console.log('debug');");
+  const r = await runLocal(buildProgram('filter-active-users', code), '[{"name":"Ayu","active":true}]');
+  assert.equal(r.stdout.trimEnd(), '["Ayu"]');
+  assert.match(r.stderr, /debug/);
+});
+
+test('an error in the solution reports solution.js line numbers', async () => {
+  const code = 'function activeNames(users) {\n  return users.map((u) => u.nope.name);\n}\nmodule.exports = activeNames;\n';
+  const r = await runLocal(buildProgram('filter-active-users', code), '[{"name":"Ayu"}]');
+  assert.notEqual(r.exitCode, 0);
+  assert.match(r.stderr, /solution\.js:2/);
+});
+
+test('buildProgram throws for a slug without driver', () => {
+  assert.throws(() => buildProgram('nope', ''), /no_driver:nope/);
+});
