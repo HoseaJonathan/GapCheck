@@ -15,6 +15,10 @@ export default function Assessment() {
   const [code, setCode] = useState('');
   const [dirty, setDirty] = useState(false);
   const [run, setRun] = useState(null);
+  // Which button is waiting for the judge ('run' | 'submit'), so a second click cannot send twice.
+  const [running, setRunning] = useState(null);
+  // Judge0 did not answer: nothing was graded or stored, the student sends again.
+  const [judgeDown, setJudgeDown] = useState(false);
   const [left, setLeft] = useState(null);
 
   const questions = useMemo(() => data?.questions ?? [], [data]);
@@ -36,7 +40,9 @@ export default function Assessment() {
     return () => clearInterval(t);
   }, [data]);
   useEffect(() => { if (left !== null && left <= 0) finish(); }, [left]);
-  useEffect(() => { if (q) { setCode(q.base_code || ''); setChoice(null); setDirty(false); setRun(null); } }, [q]);
+  useEffect(() => {
+    if (q) { setCode(q.base_code || ''); setChoice(null); setDirty(false); setRun(null); setJudgeDown(false); }
+  }, [q]);
 
   if (error?.status === 403 && error.body?.reason === 'retake_locked') {
     return (
@@ -50,22 +56,28 @@ export default function Assessment() {
 
   const isMcq = q.type === 'mcq';
 
-  // Returns false when the session is over (409) so callers stop navigating inside it.
-  const send = async () => {
+  // Returns false when the answer was not graded (session over, or the judge is down) so callers stay put.
+  const send = async (kind) => {
+    setRunning(kind);
     try {
       const payload = { session_id: sessionId, question_id: q._id };
       const res = await api.submit(isMcq ? { ...payload, answer: choice } : { ...payload, submitted_code: code });
       setRun(res);
       setDirty(false);
+      setJudgeDown(false);
       return true;
     } catch (e) {
       if (e.status === 409) { navigate('/result'); return false; }
+      if (e.status === 503 && e.body?.reason === 'judge_unavailable') { setJudgeDown(true); return false; }
       throw e;
+    } finally {
+      setRunning(null);
     }
   };
-  const runTests = () => { if (!isMcq || choice) send(); };
+  const runTests = () => { if (!running && (!isMcq || choice)) send('run'); };
   const submitAndContinue = async () => {
-    if ((!isMcq || choice) && !(await send())) return;
+    if (running) return;
+    if ((!isMcq || choice) && !(await send('submit'))) return;
     setIndex((i) => Math.min(i + 1, questions.length - 1));
   };
 
@@ -136,7 +148,7 @@ export default function Assessment() {
           <div className="tabs">
             <span className="tab is-active">solution.js{dirty ? ' ●' : ''}</span>
             <span className="tab">README.md</span>
-            <span className="tab" style={{ marginLeft: 'auto' }}>NODE 20 · JUDGE0</span>
+            <span className="tab" style={{ marginLeft: 'auto' }}>NODE 22 · JUDGE0</span>
           </div>
 
           <div className="editor">
@@ -162,10 +174,17 @@ export default function Assessment() {
               <div className="case"><span className="case__state" />
                 <span>+ {q.hidden_case_count} hidden case</span></div>
             )}
-            {run && (
-              <div className="case" style={{ marginTop: 8, color: run.verdict === 'Accepted' ? 'var(--code-key)' : '#c9803f' }}>
-                {run.verdict} · {run.points_earned} pts · {(run.runtime_ms / 1000).toFixed(2)} s
+            {judgeDown ? (
+              <div className="case" role="alert" style={{ marginTop: 8, color: '#c9803f' }}>
+                Penilai kode sedang tidak tersedia. Kode Anda belum dinilai, silakan kirim lagi.
               </div>
+            ) : run && (
+              <>
+                <div className="case" style={{ marginTop: 8, color: run.verdict === 'Accepted' ? 'var(--code-key)' : '#c9803f' }}>
+                  {run.verdict} · {run.points_earned} pts · {(run.runtime_ms / 1000).toFixed(2)} s
+                </div>
+                {run.error_message && <pre className="case__error">{run.error_message}</pre>}
+              </>
             )}
           </div>
         </div>
@@ -173,10 +192,12 @@ export default function Assessment() {
 
       <footer className="assess__foot">
         <button className="btn btn--ghost" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>Previous</button>
-        <button className="btn btn--ghost" onClick={runTests}>Run tests</button>
+        <button className="btn btn--ghost" disabled={!!running} onClick={runTests}>
+          {running === 'run' ? 'Menjalankan…' : 'Run tests'}
+        </button>
         <button className="btn btn--ghost" style={{ marginLeft: 'auto' }} onClick={finish}>Selesai</button>
-        <button className="btn" onClick={submitAndContinue}>
-          Submit and continue
+        <button className="btn" disabled={!!running} onClick={submitAndContinue}>
+          {running === 'submit' ? 'Menjalankan…' : 'Submit and continue'}
         </button>
       </footer>
     </div>
