@@ -3,18 +3,17 @@
 // Plain CommonJS on purpose: Judge0 runs it as script.js with no package.json.
 const __fs = require('fs');
 const __path = require('path');
-// Kept before the student's code runs, so their console.log cannot reach stdout.
+// Kept before the student's code runs, so nothing they print can reach the compared stdout.
 const __out = process.stdout.write.bind(process.stdout);
 
 /** Writes the student's code to solution.js and requires it, so stack traces point at their own lines. */
 function __loadSolution() {
   const file = __path.join(__dirname, 'solution.js');
   __fs.writeFileSync(file, __SOLUTION__);
-  // Debug prints go to stderr: only the driver's final line is compared.
-  const toStderr = (...args) => console.error(...args);
-  console.log = toStderr;
-  console.info = toStderr;
-  console.debug = toStderr;
+  // Every way the solution can print (console.*, process.stdout.write) goes to stderr:
+  // only the driver's final line, written through __out, is compared.
+  globalThis.console = new console.Console({ stdout: process.stderr, stderr: process.stderr });
+  process.stdout.write = process.stderr.write.bind(process.stderr);
   return require(file);
 }
 
@@ -27,9 +26,10 @@ function __readInput() {
   return __fs.readFileSync(0, 'utf8');
 }
 
-/** The single line the server compares with expected_output. */
-function __print(line) {
-  __out(`${line}\n`);
+/** Same value with the top-level keys sorted, so key order of a returned object is not graded. */
+function __canonical(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  return Object.fromEntries(Object.keys(value).sort().map((k) => [k, value[k]]));
 }
 
 /**
@@ -73,7 +73,10 @@ function __inject(app, path, timeoutMs = 2000) {
   });
 }
 
-/** Prints the result line, then exits, so handles the solution left open cannot turn a finished run into a timeout. */
+/**
+ * Prints the single line the server compares with expected_output, then exits, so
+ * handles the solution left open (a stray timer) cannot turn a finished run into a timeout.
+ */
 function __finish(line) {
   __out(`${line}\n`, () => process.exit(0));
 }

@@ -9,4 +9,4 @@ module.exports = { priceOf };
 `);
 const totalPrice = __loadSolution();
 const ids = JSON.parse(__readInput());
-Promise.resolve(totalPrice(ids)).then((result) => __print(JSON.stringify(result)));
+Promise.resolve(totalPrice(ids)).then((result) => __finish(JSON.stringify(result)));

@@ -88,6 +88,59 @@ test('questions-difficulty-filter: a handler that never responds yields no "200"
   assert.ok(Date.now() - t0 < 5000);
 });
 
+// Final-review fixes: harness behaviour that must never turn a correct answer into a wrong one.
+const passesEveryCase = async (slug, code) => {
+  for (const r of await runAll(slug, code)) {
+    assert.ok(r.ok, `${r.name}: exit ${r.exitCode}, stdout ${JSON.stringify(r.stdout)}, stderr ${r.stderr.slice(0, 300)}`);
+  }
+};
+
+test('console.dir and process.stdout.write debugging do not break the output', async () => {
+  await passesEveryCase('filter-active-users', ref('filter-active-users').replace('{', '{ console.dir(users); process.stdout.write("dbg\\n");'));
+});
+
+test('a stray timer left open by the solution does not turn a finished run into a timeout', async () => {
+  const t0 = Date.now();
+  const r = await runLocal(buildProgram('filter-active-users', `setInterval(() => {}, 1000);\n${ref('filter-active-users')}`), '[{"name":"Ayu","active":true}]');
+  assert.equal(r.stdout.trimEnd(), '["Ayu"]');
+  assert.ok(Date.now() - t0 < 3000, 'must exit right after printing');
+});
+
+test('retry-with-backoff: util.promisify(setTimeout) as sleep still records the delays', async () => {
+  const code = ref('retry-with-backoff').replace(
+    'function sleep(ms) {\n  return new Promise((resolve) => setTimeout(resolve, ms));\n}',
+    "const sleep = require('util').promisify(setTimeout);",
+  );
+  assert.ok(code.includes('promisify'), 'replacement applied');
+  await passesEveryCase('retry-with-backoff', code);
+});
+
+test('array-utils: key order of the returned object is not graded', async () => {
+  const code = 'function summarize(t) {\n  return t.reduceRight((acc, { cat, amount }) => ({ ...acc, [cat]: (acc[cat] ?? 0) + amount }), {});\n}\nmodule.exports = summarize;\n';
+  await passesEveryCase('array-utils', code);
+});
+
+test('group-by-key: key order of the returned groups is not graded', async () => {
+  const code = 'function groupBy({ items, key }) {\n  const g = Object.create(null);\n  for (const item of items) if (Object.hasOwn(item, key)) (g[String(item[key])] ??= []).push(item);\n  return Object.fromEntries(Object.entries(g).reverse());\n}\nmodule.exports = groupBy;\n';
+  await passesEveryCase('group-by-key', code);
+});
+
+test('questions-difficulty-filter: the literal reading (is_published only without a parameter) passes', async () => {
+  const literal = [
+    "const questions = require('./questions-data');",
+    "const express = require('express');",
+    'const router = express.Router();',
+    "router.get('/questions', (req, res) => {",
+    '  const { difficulty } = req.query;',
+    '  if (difficulty === undefined) return res.json(questions.filter((q) => q.is_published));',
+    "  if (!['easy', 'medium', 'hard'].includes(difficulty)) return res.status(400).json({ error: 'bad' });",
+    '  return res.json(questions.filter((q) => q.difficulty === difficulty));',
+    '});',
+    'module.exports = router;',
+  ].join('\n');
+  await passesEveryCase('questions-difficulty-filter', literal);
+});
+
 test('buildProgram throws for a slug without driver', () => {
   assert.throws(() => buildProgram('nope', ''), /no_driver:nope/);
 });

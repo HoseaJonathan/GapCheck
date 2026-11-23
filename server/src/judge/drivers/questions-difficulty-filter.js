@@ -1,12 +1,13 @@
 // stdin: request path, e.g. /questions?difficulty=medium. The question promises ./questions-data.
 // Output: "200:all" | "200:filtered" | "200:other" for status 200, the bare status otherwise,
 // "no-response" when the handler never answers.
+// The only draft is 'hard', a difficulty no test case filters by: requirement 2 does not mention
+// is_published, so a handler that filters drafts only without a parameter must also pass.
 const QUESTIONS = [
   { slug: 'var-let-const', difficulty: 'easy', is_published: true },
   { slug: 'dom-query', difficulty: 'easy', is_published: true },
   { slug: 'array-utils', difficulty: 'medium', is_published: true },
   { slug: 'toggle-class', difficulty: 'medium', is_published: true },
-  { slug: 'draft-medium', difficulty: 'medium', is_published: false },
   { slug: 'group-by-key', difficulty: 'hard', is_published: true },
   { slug: 'draft-hard', difficulty: 'hard', is_published: false },
 ];
