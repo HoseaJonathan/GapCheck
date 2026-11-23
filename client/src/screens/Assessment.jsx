@@ -25,10 +25,15 @@ export default function Assessment() {
   const q = questions[index];
   const sessionId = data?.session?._id;
 
+  // The submit being graded right now: finishing waits for it, so an answer sent before the
+  // deadline is stored before the session is scored (the server rejects it once finished).
+  const inFlight = useRef(null);
+
   // Guarded by a ref because both the timer and the button can trigger it.
   const finish = async () => {
     if (finishing.current) return;
     finishing.current = true;
+    try { await inFlight.current; } catch { /* its own handler already reported it */ }
     try { await api.finishSession(sessionId); } catch { /* already finished or expired: the result page decides */ }
     navigate('/result');
   };
@@ -61,7 +66,8 @@ export default function Assessment() {
     setRunning(kind);
     try {
       const payload = { session_id: sessionId, question_id: q._id };
-      const res = await api.submit(isMcq ? { ...payload, answer: choice } : { ...payload, submitted_code: code });
+      inFlight.current = api.submit(isMcq ? { ...payload, answer: choice } : { ...payload, submitted_code: code });
+      const res = await inFlight.current;
       setRun(res);
       setDirty(false);
       setJudgeDown(false);
@@ -71,9 +77,12 @@ export default function Assessment() {
       if (e.status === 503 && e.body?.reason === 'judge_unavailable') { setJudgeDown(true); return false; }
       throw e;
     } finally {
+      inFlight.current = null;
       setRunning(null);
     }
   };
+  // Judge0 is down: the student may leave this question unanswered and come back later.
+  const skip = () => setIndex((i) => Math.min(i + 1, questions.length - 1));
   const runTests = () => { if (!running && (!isMcq || choice)) send('run'); };
   const submitAndContinue = async () => {
     if (running) return;
@@ -191,11 +200,14 @@ export default function Assessment() {
       </div>
 
       <footer className="assess__foot">
-        <button className="btn btn--ghost" disabled={index === 0} onClick={() => setIndex((i) => i - 1)}>Previous</button>
+        <button className="btn btn--ghost" disabled={index === 0 || !!running} onClick={() => setIndex((i) => i - 1)}>Previous</button>
         <button className="btn btn--ghost" disabled={!!running} onClick={runTests}>
           {running === 'run' ? 'Menjalankan…' : 'Run tests'}
         </button>
-        <button className="btn btn--ghost" style={{ marginLeft: 'auto' }} onClick={finish}>Selesai</button>
+        <button className="btn btn--ghost" style={{ marginLeft: 'auto' }} disabled={!!running} onClick={finish}>Selesai</button>
+        {judgeDown && index < questions.length - 1 && (
+          <button className="btn btn--ghost" disabled={!!running} onClick={skip}>Lewati soal ini</button>
+        )}
         <button className="btn" disabled={!!running} onClick={submitAndContinue}>
           {running === 'submit' ? 'Menjalankan…' : 'Submit and continue'}
         </button>
