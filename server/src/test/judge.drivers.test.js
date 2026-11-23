@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { questions as bank } from '../seed/data/questions.js';
-import { buildProgram } from '../judge/program.js';
+import { buildProgram, hasDriver } from '../judge/program.js';
 import { runLocal } from './judgeLocal.js';
 
 // Drivers run here with the local Node (the same major as the Judge0 image), so the
@@ -15,6 +15,7 @@ const ref = (slug) => readFileSync(new URL(`../judge/reference/${slug}.js`, impo
 const SLUGS = [
   'filter-active-users', 'toggle-class', 'array-utils', 'group-by-key',
   'promise-all-prices', 'retry-with-backoff',
+  'questions-difficulty-filter', 'async-error-middleware',
 ];
 
 /** Runs code against every case of a question; resolves to per-case { name, ok, stdout, stderr, exitCode }. */
@@ -60,6 +61,31 @@ test('retry-with-backoff: delays are recorded without really waiting', async () 
   const r = await runLocal(buildProgram('retry-with-backoff', ref('retry-with-backoff')), '{"failures":3,"maxAttempts":5,"baseDelayMs":1000}');
   assert.equal(r.stdout.trimEnd(), '{"outcome":"ok","attempts":4,"delays":[1000,2000,4000]}');
   assert.ok(Date.now() - t0 < 3000);
+});
+
+test('every published code question has a driver', () => {
+  assert.deepEqual(codeQuestions.filter((q) => !hasDriver(q.slug)).map((q) => q.slug), []);
+});
+
+test('async-error-middleware: a naive asyncHandler fails "rejected handler" under Express 4', async () => {
+  // Express 5 forwards rejected promises by itself, so this only fails if the driver really runs Express 4.
+  const naive = [
+    'function asyncHandler(fn) { return fn; }',
+    'function errorHandler(err, req, res, next) {',
+    '  res.status(err.status || 500).json({ error: err.message || "Internal Server Error" });',
+    '}',
+    'module.exports = { asyncHandler, errorHandler };',
+  ].join('\n');
+  const r = await runLocal(buildProgram('async-error-middleware', naive), '/boom');
+  assert.notEqual(r.stdout.trimEnd(), '500:boom');
+});
+
+test('questions-difficulty-filter: a handler that never responds yields no "200"/"400" output, not a hang', async () => {
+  const silent = "const questions=require('./questions-data');const express=require('express');const router=express.Router();router.get('/questions',(req,res)=>{});module.exports=router;";
+  const t0 = Date.now();
+  const r = await runLocal(buildProgram('questions-difficulty-filter', silent), '/questions');
+  assert.equal(r.stdout.trimEnd(), 'no-response');
+  assert.ok(Date.now() - t0 < 5000);
 });
 
 test('buildProgram throws for a slug without driver', () => {
