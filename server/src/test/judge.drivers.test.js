@@ -12,7 +12,10 @@ const codeQuestions = bank.filter((q) => q.type === 'code');
 const question = (slug) => codeQuestions.find((q) => q.slug === slug);
 const ref = (slug) => readFileSync(new URL(`../judge/reference/${slug}.js`, import.meta.url), 'utf8');
 
-const SLUGS = ['filter-active-users', 'toggle-class', 'array-utils', 'group-by-key'];
+const SLUGS = [
+  'filter-active-users', 'toggle-class', 'array-utils', 'group-by-key',
+  'promise-all-prices', 'retry-with-backoff',
+];
 
 /** Runs code against every case of a question; resolves to per-case { name, ok, stdout, stderr, exitCode }. */
 async function runAll(slug, code) {
@@ -50,6 +53,13 @@ test('an error in the solution reports solution.js line numbers', async () => {
   const r = await runLocal(buildProgram('filter-active-users', code), '[{"name":"Ayu"}]');
   assert.notEqual(r.exitCode, 0);
   assert.match(r.stderr, /solution\.js:2/);
+});
+
+test('retry-with-backoff: delays are recorded without really waiting', async () => {
+  const t0 = Date.now();
+  const r = await runLocal(buildProgram('retry-with-backoff', ref('retry-with-backoff')), '{"failures":3,"maxAttempts":5,"baseDelayMs":1000}');
+  assert.equal(r.stdout.trimEnd(), '{"outcome":"ok","attempts":4,"delays":[1000,2000,4000]}');
+  assert.ok(Date.now() - t0 < 3000);
 });
 
 test('buildProgram throws for a slug without driver', () => {
