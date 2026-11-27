@@ -5,7 +5,6 @@ import { useAuth } from '../auth.jsx';
 const NAV = [
   { to: '/overview', label: 'Overview' },
   { to: '/modules', label: 'Modules' },
-  { to: '/progress', label: 'Progress' },
   { to: '/puzzle', label: 'Puzzle' },
   { to: '/assessment', label: 'Assessment' },
 ];

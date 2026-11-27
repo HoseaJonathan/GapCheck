@@ -24,7 +24,7 @@ describe('learning paths (Modules landing and path overview)', () => {
 
   it('lists the three paths in order 01 New, 02 Beginner, 03 Intermediate with counts', async () => {
     const paths = await list(hosea);
-    assert.deepEqual(paths.map((p) => [p.order, p.level, p.module_count]), [[1, 'new', 6], [2, 'beginner', 9], [3, 'intermediate', 2]]);
+    assert.deepEqual(paths.map((p) => [p.order, p.level, p.module_count]), [[1, 'new', 6], [2, 'beginner', 9], [3, 'intermediate', 7]]);
     assert.ok(paths.every((p) => p.title && p.description && p.estimated_minutes > 0));
     // Each card lists what the learner will study: the path's steps with their module counts.
     assert.deepEqual(paths[0].steps, [

@@ -16,7 +16,7 @@ import { questions as questionData } from './data/questions.js';
 import { paths } from './data/paths.js';
 import { modulesByLevel } from './data/modules.js';
 import {
-  PASSWORD, users as userData, historySnapshots, canonicalRuns, CANONICAL_START, CANONICAL_FINISH,
+  PASSWORD, SUPERADMIN_PASSWORD, users as userData, historySnapshots, canonicalRuns, CANONICAL_START, CANONICAL_FINISH,
 } from './data/users.js';
 
 // AuthSession is wiped too: reseeding gives users new ids, so old sessions point at nobody.
@@ -80,6 +80,9 @@ export async function seed() {
   const hosea = await User.create({ ...userData.hosea, password_hash });
   const nadia = await User.create({ ...userData.nadia, password_hash });
   const admin = await User.create({ ...userData.admin, password_hash });
+  const superadmin = await User.create({
+    ...userData.superadmin, password_hash: await bcrypt.hash(SUPERADMIN_PASSWORD, BCRYPT_ROUNDS),
+  });
 
   // Ordered insert: ObjectIds rise in array order, which is the session order.
   const inserted = await Question.insertMany(questionData);
@@ -133,7 +136,7 @@ export async function seed() {
   await finishSession(session, CANONICAL_FINISH);
 
   return {
-    users: { hosea: await User.findById(hosea._id), nadia, admin },
+    users: { hosea: await User.findById(hosea._id), nadia, admin, superadmin },
     questions,
   };
 }

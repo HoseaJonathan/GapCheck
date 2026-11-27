@@ -36,10 +36,11 @@ export const paths = [
     level: 'intermediate',
     title: 'Arsitektur aplikasi MERN',
     description: 'Menyatukan kode asinkron, server Express, dan antarmuka React. Kamu belajar membuat aplikasi tetap andal saat gagal sementara dan menyusun server yang mudah dirawat.',
-    overview: 'Jalur ini untuk kamu yang sudah bisa membuat API dan antarmuka secara terpisah, dan sekarang perlu membuat keduanya andal saat digabung. Kamu belajar menangani kegagalan sementara dengan retry, menyusun middleware Express agar server mudah dirawat, dan menghubungkan komponen React dengan data server.',
+    overview: 'Jalur ini untuk kamu yang sudah bisa membuat API dan antarmuka secara terpisah, dan sekarang perlu membuat keduanya andal saat digabung. Kamu belajar menangani kegagalan sementara dan request yang lambat, mendiagnosis bug asinkron, menyusun server Express dalam lapisan yang mudah dirawat, lalu menghubungkan komponen React dengan data server dan menelusuri request yang gagal di antara keduanya. Setiap langkah dimulai dari menerapkan pola (apply) dan berakhir pada menganalisis kode yang salah (analyze). Setiap modul dibuka setelah kuis modul sebelumnya lulus.',
     outcomes: [
-      'Menerapkan retry dengan exponential backoff dan jitter pada request yang gagal sementara.',
-      'Menyusun middleware Express dalam urutan yang benar, termasuk middleware 404 dan error.',
+      'Menerapkan retry dengan exponential backoff, batas waktu, dan pembatalan pada operasi yang gagal atau lambat.',
+      'Menyusun middleware Express dalam urutan yang benar dan memisahkan server menjadi router, controller, dan service.',
+      'Membuat custom hook untuk data server dan menelusuri request dari React sampai Express untuk menunjuk lapisan yang salah.',
     ],
     steps: [
       { title: 'Pola asinkron lanjutan', topic: 'async', reason: 'Retry, paralelisme, dan penanganan error menentukan keandalan aplikasi.' },

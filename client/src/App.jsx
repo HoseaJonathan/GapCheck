@@ -5,7 +5,6 @@ import Landing from './screens/Landing.jsx';
 import Login from './screens/Login.jsx';
 import Register from './screens/Register.jsx';
 import Overview from './screens/Overview.jsx';
-import Progress from './screens/Progress.jsx';
 import Result from './screens/Result.jsx';
 import ModuleScreen from './screens/ModuleScreen.jsx';
 import ModuleQuiz from './screens/ModuleQuiz.jsx';
@@ -28,7 +27,6 @@ export default function App() {
         <Route path="/assessment" element={<Assessment />} />
         <Route element={<Shell />}>
           <Route path="/overview" element={<Overview />} />
-          <Route path="/progress" element={<Progress />} />
           <Route path="/result" element={<Result />} />
           <Route path="/modules" element={<ModuleLanding />} />
           <Route path="/paths/:level" element={<PathOverview />} />
