@@ -14,7 +14,7 @@ const authSessionSchema = new mongoose.Schema(
     rotated_at: { type: Date, default: null },
     expires_at: { type: Date, required: true },
     revoked_at: { type: Date, default: null },
-    revoked_reason: { type: String, enum: [null, 'logout', 'refresh_reuse'], default: null },
+    revoked_reason: { type: String, enum: [null, 'logout', 'refresh_reuse', 'password_change'], default: null },
   },
   { collection: 'auth_sessions', timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } },
 );

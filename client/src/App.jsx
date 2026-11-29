@@ -13,6 +13,7 @@ import ModuleLanding from './screens/ModuleLanding.jsx';
 import PathOverview from './screens/PathOverview.jsx';
 import Assessment from './screens/Assessment.jsx';
 import Puzzle from './screens/Puzzle.jsx';
+import UserSetting from './screens/UserSetting.jsx';
 
 export default function App() {
   return (
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/modules/:id" element={<ModuleScreen />} />
           <Route path="/modules/:id/quiz" element={<ModuleQuiz />} />
           <Route path="/puzzle" element={<Puzzle />} />
+          <Route path="/settings" element={<UserSetting />} />
           <Route path="*" element={<Navigate to="/overview" replace />} />
         </Route>
       </Route>
