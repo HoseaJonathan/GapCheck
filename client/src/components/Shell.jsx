@@ -1,6 +1,7 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import { useApi, api } from '../api.js';
 import { useAuth } from '../auth.jsx';
+import ProfileMenu from './ProfileMenu.jsx';
 
 const NAV = [
   { to: '/overview', label: 'Overview' },
@@ -37,20 +38,15 @@ function AdminLevel({ simulated, actual }) {
 export default function Shell() {
   const { data } = useApi(() => api.overview(), []);
   const streak = data?.puzzle?.streak_days ?? 0;
-  const navigate = useNavigate();
   const { user } = useAuth();
-  const initials = user?.profile?.initials ?? '··';
-
-  async function logout() {
-    await api.logout().catch(() => {});
-    navigate('/login', { replace: true });
-  }
 
   return (
     <>
       <header className="topbar">
         <div className="topbar__inner">
-          <div className="wordmark"><span className="wordmark__mark" />gapcheck</div>
+          <Link to="/overview" className="wordmark" aria-label="Gapcheck, ke Overview" style={{ color: 'inherit', textDecoration: 'none' }}>
+            <span className="wordmark__mark" />gapcheck
+          </Link>
           <nav className="nav">
             {NAV.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end}
@@ -63,8 +59,7 @@ export default function Shell() {
           {user?.is_admin
             ? <AdminLevel simulated={user.simulated_level} actual={data?.actual_level ?? user.level} />
             : <span className="chip">{streak}-DAY STREAK</span>}
-          <div className="avatar" title={user?.email}>{initials}</div>
-          <button type="button" className="btn--link label" onClick={logout}>KELUAR</button>
+          <ProfileMenu user={user} level={data?.actual_level ?? user?.level} />
         </div>
       </header>
       <main><Outlet /></main>

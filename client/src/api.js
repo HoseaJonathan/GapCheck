@@ -96,6 +96,10 @@ export const api = {
   submitQuiz: (id, answers) => request(`/modules/${id}/quiz/attempts`, { method: 'POST', body: JSON.stringify({ answers }) }),
   quizAttempts: (id) => request(`/modules/${id}/quiz/attempts`),
   submit: (payload) => request('/submit', { method: 'POST', body: JSON.stringify(payload) }),
+  /** Step 1 of a password change: 204 when right, 400 wrong_password when not. */
+  verifyPassword: (current) => request('/me/password/verify', { method: 'POST', body: JSON.stringify({ current_password: current }) }),
+  /** Step 2: the server checks the current password again, then signs out every other login. */
+  changePassword: (current, next) => request('/me/password', { method: 'POST', body: JSON.stringify({ current_password: current, new_password: next }) }),
   /**
    * Admin (dev/demo) only: the level simulator. level is 'new' | 'beginner' |
    * 'intermediate' to preview that level, or null to end the simulation. The

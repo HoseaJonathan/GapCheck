@@ -90,6 +90,14 @@ export async function revokeByRefreshToken(refreshToken, now = new Date()) {
   );
 }
 
+/** After a password change: every other login of this user ends, the one that made the change stays. */
+export async function revokeOtherSessions(userId, keepSessionId, now = new Date()) {
+  await AuthSession.updateMany(
+    { user_id: userId, _id: { $ne: keepSessionId }, revoked_at: null },
+    { $set: { revoked_at: now, revoked_reason: 'password_change' } },
+  );
+}
+
 export async function revokeSession(sessionId, now = new Date()) {
   await AuthSession.updateOne({ _id: sessionId, revoked_at: null }, { $set: { revoked_at: now, revoked_reason: 'logout' } });
 }

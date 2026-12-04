@@ -10,7 +10,7 @@ import User from '../models/User.js';
 import { isAdminUser, levelsOf } from '../services/admin.js';
 import { clearFailures, lockedFor, recordFailure } from '../services/loginLimiter.js';
 import {
-  createSession, revokeByRefreshToken, revokeSession, rotateRefreshToken, verifyAccessToken,
+  createSession, revokeByRefreshToken, revokeOtherSessions, revokeSession, rotateRefreshToken, verifyAccessToken,
 } from '../services/tokens.js';
 
 const router = Router();
@@ -138,6 +138,57 @@ router.get('/me', requireAuth, async (req, res) => {
   const user = await User.findById(req.user.sub);
   if (!user) throw new HttpError(401, 'unknown_user');
   res.json(publicUser(user));
+});
+
+/*
+ * Password change, in two steps so the client can ask for the old password first:
+ *   POST /me/password/verify  { current_password }                → 204, or 400 wrong_password
+ *   POST /me/password         { current_password, new_password }  → 204; other sessions are revoked
+ * The change re-checks the current password itself, so the verify step is a UX aid, not a gate.
+ * A wrong password is 400, not 401: the client treats 401 on these paths as "session over".
+ * Failures share the login limiter (keyed on the account's email), so this cannot be used to
+ * guess the password faster than the login form allows.
+ */
+const newPasswordRule = body('new_password').isString().withMessage('Password baru wajib diisi.').bail()
+  .isLength({ min: 8 }).withMessage('Password baru minimal 8 karakter.').bail()
+  .custom((p) => Buffer.byteLength(p, 'utf8') <= MAX_PASSWORD_BYTES)
+  .withMessage(`Password baru maksimal ${MAX_PASSWORD_BYTES} byte.`);
+
+async function checkCurrentPassword(req, res) {
+  const current = req.body?.current_password;
+  if (typeof current !== 'string' || !current) throw new HttpError(400, 'missing_current_password');
+  const user = await User.findById(req.user.sub);
+  if (!user) throw new HttpError(401, 'unknown_user');
+
+  const retryAfter = lockedFor(req.ip, user.email);
+  if (retryAfter) {
+    res.set('Retry-After', String(retryAfter));
+    throw new HttpError(429, 'too_many_attempts', { retry_after_seconds: retryAfter });
+  }
+  if (!(await bcrypt.compare(current, user.password_hash))) {
+    recordFailure(req.ip, user.email);
+    throw new HttpError(400, 'wrong_password');
+  }
+  clearFailures(req.ip, user.email);
+  return user;
+}
+
+router.post('/me/password/verify', requireAuth, async (req, res) => {
+  await checkCurrentPassword(req, res);
+  res.status(204).end();
+});
+
+router.post('/me/password', requireAuth, newPasswordRule, async (req, res) => {
+  assertValid(req);
+  const user = await checkCurrentPassword(req, res);
+  const { new_password: next } = req.body;
+  if (await bcrypt.compare(next, user.password_hash)) throw new HttpError(400, 'same_password');
+
+  user.password_hash = await bcrypt.hash(next, BCRYPT_ROUNDS);
+  await user.save();
+  // Anyone else holding an old login is signed out; this browser keeps its session.
+  await revokeOtherSessions(user._id, req.user.sid);
+  res.status(204).end();
 });
 
 export default router;
