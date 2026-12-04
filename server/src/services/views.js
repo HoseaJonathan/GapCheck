@@ -1,6 +1,6 @@
 import { HttpError } from '../errors.js';
 import { GAP_TOPIC_THRESHOLD } from '../config.js';
-import { acceptanceRate, bloomBreakdown, narrative, scoreDeltas, sessionLabels } from '../analytics.js';
+import { acceptanceRate, bloomBreakdown, narrative, scoreDeltas, sessionLabels, weakestAnswered } from '../analytics.js';
 import { THRESHOLDS } from '../scoring.js';
 import { puzzle } from '../data/puzzle.static.js';
 import AssessmentSession from '../models/AssessmentSession.js';
@@ -11,7 +11,7 @@ import { lockStates, nextModule } from '../learning.js';
 import { calloutModule, loadLatestAnalysis } from './analysis.js';
 import { OUTLINE, loadPath, progressMap, stepsWithCounts, withProgress } from './modules.js';
 import { retakeFor } from './progression.js';
-import { isAdminUser } from './admin.js';
+import { isAdminUser, levelsOf } from './admin.js';
 
 const INTERMEDIATE_THRESHOLD = THRESHOLDS.beginner + 1;
 const BAND = { new: THRESHOLDS.new, beginner: THRESHOLDS.new + 1, intermediate: INTERMEDIATE_THRESHOLD };
@@ -35,16 +35,18 @@ const finishedSessions = (userId) =>
   AssessmentSession.find({ user_id: userId, status: 'finished' }).sort({ started_at: 1, _id: 1 }).lean();
 
 /**
- * Topic accuracy with a callout on the weakest topic when it is a gap and a
- * module covers it. narrative() lists gaps in topic order and the weakest topic
- * is last, so when the weakest is a gap its sentence is the last gap.
+ * Topic accuracy with a callout on the weakest answered topic when it is a gap
+ * and a module covers it. An unanswered topic never gets the callout: it scored
+ * 0 without being measured. narrative() writes one gap sentence per gap topic in
+ * the same order, so the sentence is found by the topic's index among the gaps.
  */
 function topicsWithCallout(topics, story, modules, progress) {
-  const weakest = topics.at(-1);
+  const weakest = weakestAnswered(topics);
   if (!weakest || weakest.accuracy >= GAP_TOPIC_THRESHOLD) return topics;
   const module = calloutModule(modules, lockStates(modules, progress), progress, weakest.topic);
   if (!module) return topics;
-  return [...topics.slice(0, -1), { ...weakest, callout: { text: story.gaps.at(-1), module_id: module._id } }];
+  const text = story.gaps[topics.filter((t) => t.accuracy < GAP_TOPIC_THRESHOLD).indexOf(weakest)];
+  return topics.map((t) => (t === weakest ? { ...t, callout: { text, module_id: module._id } } : t));
 }
 
 /**
@@ -81,6 +83,7 @@ export async function getResult(userId) {
     topic_accuracy: topicsWithCallout(topics, story, modules, progress),
     bloom_levels: bloomBreakdown(questions, best, score.level),
     narrative: story,
+    band: BAND,
     learning_path: path && { ...path, steps: stepsWithCounts(path, modules) },
     user: { level: user.level },
   };
@@ -92,8 +95,10 @@ export async function getProgress(userId) {
 
   if (sessions.length === 0) {
     return {
-      weighted_score: null, level: user.level, points_to_next_level: null,
+      weighted_score: null, ...levelFields(user), assessed_level: null,
+      latest_session: null, breakdown_session_id: null, points_to_next_level: null,
       intermediate_threshold: INTERMEDIATE_THRESHOLD,
+      band: BAND, topic_gap_threshold: GAP_TOPIC_THRESHOLD,
       delta_since_first: null, delta_since_previous: null,
       modules_completed: null, modules_total: null, modules_completed_other: null, acceptance_rate: null,
       sessions: [], topic_accuracy: [], bloom_levels: [], recent_submissions: [],
@@ -101,9 +106,10 @@ export async function getProgress(userId) {
     };
   }
 
+  const levels = levelsOf(user);
   const [analysis, { modules }, verdicts, recent] = await Promise.all([
     loadLatestAnalysis(userId),
-    loadPath(user.level),
+    loadPath(levels.effective),
     Submission.find({ user_id: userId }).select('verdict').lean(),
     // _id breaks ties between submissions stored within the same millisecond.
     Submission.find({ user_id: userId }).sort({ submitted_at: -1, _id: -1 }).limit(10)
@@ -112,13 +118,32 @@ export async function getProgress(userId) {
   const progress = await progressMap(userId, modules);
   const modulesCompleted = [...progress.values()].filter((p) => p.state === 'completed').length;
   const completedEverywhere = await Progress.countDocuments({ user_id: userId, state: 'completed' });
-  const latest = sessions.at(-1).result;
+  const labelled = sessionLabels(sessions);
+  const latestSession = labelled.at(-1);
+  const latest = latestSession.result;
+  // Counts exist only when the latest sitting is the analysed one (a snapshot has no question set).
+  const analysedLatest = analysis && String(analysis.session._id) === String(latestSession._id);
 
   return {
     weighted_score: latest.percentage,
-    level: user.level,
+    ...levelFields(user),
+    // What the latest sitting scored: weighted_score and points_to_next_level belong
+    // to it. The simulator never changes it.
+    assessed_level: latest.level,
+    latest_session: {
+      _id: latestSession._id,
+      label: latestSession.label,
+      taken_at: latestSession.started_at,
+      question_count: analysedLatest ? analysis.questions.length : null,
+      answered_count: analysedLatest ? analysis.best.length : null,
+    },
+    // The sitting the topic and Bloom breakdowns come from; may be older than latest_session.
+    breakdown_session_id: analysis?.session._id ?? null,
     points_to_next_level: pointsToNext(latest),
     intermediate_threshold: INTERMEDIATE_THRESHOLD,
+    band: BAND,
+    // Topics below this ratio are gaps: the same edge narrative() and the callout use.
+    topic_gap_threshold: GAP_TOPIC_THRESHOLD,
     ...scoreDeltas(sessions),
     modules_completed: modulesCompleted,
     modules_total: modules.length,
@@ -127,14 +152,17 @@ export async function getProgress(userId) {
     // learner's own path, and the work still shows somewhere.
     modules_completed_other: Math.max(0, completedEverywhere - modulesCompleted),
     acceptance_rate: acceptanceRate(verdicts),
-    sessions: sessionLabels(sessions).map((s) => ({
+    // delta_from_previous is null on the first sitting; rounded like scoreDeltas().
+    sessions: labelled.map((s, i, all) => ({
       _id: s._id, kind: s.kind, label: s.label, percentage: s.result.percentage, taken_at: s.started_at,
+      delta_from_previous: i === 0 ? null : Number((s.result.percentage - all[i - 1].result.percentage).toFixed(1)),
     })),
     // Snapshot-only history has no question set, so there is nothing to break down.
     topic_accuracy: analysis
       ? topicsWithCallout(analysis.topics, narrative(analysis.topics, analysis.score), modules, progress)
       : [],
-    bloom_levels: analysis ? bloomBreakdown(analysis.questions, analysis.best, analysis.score.level) : [],
+    // Accuracy is the real sitting's; which levels are locked follows the effective level.
+    bloom_levels: analysis ? bloomBreakdown(analysis.questions, analysis.best, levels.effective) : [],
     recent_submissions: recent.map((s) => ({
       _id: s._id,
       question_id: s.question_id?._id ?? null,
@@ -151,6 +179,15 @@ export async function getProgress(userId) {
     })),
     retake,
   };
+}
+
+/**
+ * actual / simulated / effective levels as levelsOf() derives them. effective
+ * picks the path, modules and Bloom locks; nothing scored reads it.
+ */
+function levelFields(user) {
+  const { actual, simulated, effective } = levelsOf(user);
+  return { actual_level: actual, simulated_level: simulated, effective_level: effective };
 }
 
 function headline(latest) {
@@ -181,29 +218,46 @@ function nextUp(weakest, modules, progress, open) {
 
 export async function getOverview(userId) {
   const user = await requireUser(userId);
+  const levels = levelsOf(user);
   const [sessions, analysis, { path, modules }, open, retake] = await Promise.all([
     finishedSessions(userId),
     loadLatestAnalysis(userId),
-    loadPath(user.level),
+    loadPath(levels.effective),
     Progress.find({ user_id: userId, state: 'in_progress' })
       .populate({ path: 'module_id', select: OUTLINE }).lean(),
     retakeFor(userId),
   ]);
   const progress = await progressMap(userId, modules);
   const latest = sessions.at(-1)?.result ?? null;
+  // The admin bypass opens every module. While simulating, the overview previews a
+  // learner of that level instead, so it gates like one. Display only: module routes
+  // keep the admin's open access, and nothing here is written.
+  const gateOpen = isAdminUser(user) && !levels.simulated;
+  const locks = lockStates(modules, progress, { open: gateOpen });
 
   return {
     headline: headline(latest),
     weighted_score: latest?.percentage ?? null,
     band: BAND,
-    level: user.level,
-    next_up: nextUp(analysis?.topics.at(-1)?.topic, modules, progress, isAdminUser(user)),
+    ...levelFields(user),
+    next_up: nextUp(weakestAnswered(analysis?.topics)?.topic, modules, progress, gateOpen),
     // A progress row whose module was deleted has nothing to show.
     in_progress: open
       .filter((p) => p.module_id)
       .map((p) => ({ ...p.module_id, progress_percent: p.percent_complete }))
       .sort((a, b) => a.order - b.order),
-    path_steps: path ? stepsWithCounts(path, modules) : [],
+    // completed_count: modules of the step finished on this path, from the same progress rows next_up reads.
+    path_steps: path
+      ? stepsWithCounts(path, modules).map((step) => {
+        const onStep = modules.filter((m) => m.topic === step.topic);
+        return {
+          ...step,
+          completed_count: onStep.filter((m) => progress.get(String(m._id))?.state === 'completed').length,
+          // Same gating as next_up, so the counts and the recommendation never disagree.
+          locked_count: onStep.filter((m) => locks.get(String(m._id))?.locked).length,
+        };
+      })
+      : [],
     puzzle: {
       date: puzzle.date, topic: puzzle.topic, bonus_points: puzzle.bonus_points,
       streak_days: puzzle.streak_days, week_strip: puzzle.week_strip, solved: puzzle.solved,

@@ -96,10 +96,14 @@ export const api = {
   submitQuiz: (id, answers) => request(`/modules/${id}/quiz/attempts`, { method: 'POST', body: JSON.stringify({ answers }) }),
   quizAttempts: (id) => request(`/modules/${id}/quiz/attempts`),
   submit: (payload) => request('/submit', { method: 'POST', body: JSON.stringify(payload) }),
-  /** Admin (dev/demo) only: moves the admin to another level's learning path. */
+  /**
+   * Admin (dev/demo) only: the level simulator. level is 'new' | 'beginner' |
+   * 'intermediate' to preview that level, or null to end the simulation. The
+   * server stores it apart from the admin's real level, which it never changes.
+   */
   async setAdminLevel(level) {
     const data = await request('/admin/level', { method: 'PATCH', body: JSON.stringify({ level }) });
-    setUser({ ...currentUser, level: data.level }, 'update');
+    setUser({ ...currentUser, simulated_level: data.simulated_level }, 'update');
     return data;
   },
 };

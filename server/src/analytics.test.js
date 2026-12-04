@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { classify, scoreSubmission, POINTS } from './scoring.js';
 import {
-  bestSubmissions, topicAccuracy, bloomBreakdown, acceptanceRate,
+  bestSubmissions, topicAccuracy, weakestAnswered, bloomBreakdown, acceptanceRate,
   narrative, sessionLabels, scoreDeltas,
 } from './analytics.js';
 
@@ -53,11 +53,32 @@ const five = [
 
 test('topicAccuracy on canonical fixture', () => {
   const t = topicAccuracy(questions, bestSubmissions(subs));
-  assert.deepEqual(t.at(-1), { topic: 'async', accuracy: 0, earned: 0, possible: 80, question_count: 3, zero_count: 3 });
-  assert.deepEqual(t.find((x) => x.topic === 'javascript'), { topic: 'javascript', accuracy: 0.88, earned: 88, possible: 100, question_count: 6, zero_count: 0 });
+  assert.deepEqual(t.at(-1), { topic: 'async', accuracy: 0, earned: 0, possible: 80, question_count: 3, zero_count: 3, answered_count: 3, status: 'assessed' });
+  assert.deepEqual(t.find((x) => x.topic === 'javascript'), { topic: 'javascript', accuracy: 0.88, earned: 88, possible: 100, question_count: 6, zero_count: 0, answered_count: 6, status: 'assessed' });
   assert.equal(t.find((x) => x.topic === 'rest-api').accuracy, 0.4);
   assert.equal(t.find((x) => x.topic === 'express').accuracy, 0.25);
   assert.equal(t[0].accuracy, 1);
+});
+
+test('topicAccuracy tells unanswered and thin topics from a measured 0', () => {
+  const qs = [
+    { _id: 'a', points: 10, tags: ['dom'] },
+    { _id: 'b', points: 10, tags: ['dom'] },
+    { _id: 'c', points: 20, tags: ['async'] },
+    { _id: 'd', points: 20, tags: ['react'] },
+  ];
+  const t = topicAccuracy(qs, [
+    { question_id: 'a', points_earned: 0 }, { question_id: 'b', points_earned: 0 },
+    { question_id: 'c', points_earned: 20 },
+  ]);
+  const by = Object.fromEntries(t.map((x) => [x.topic, x]));
+  assert.deepEqual([by.dom.accuracy, by.dom.status], [0, 'assessed']);
+  assert.deepEqual([by.async.answered_count, by.async.status], [1, 'limited']);
+  assert.deepEqual([by.react.accuracy, by.react.status], [0, 'unanswered']);
+  // react also scores 0 and sorts last, but the weakest answered topic is dom.
+  assert.equal(t.at(-1).topic, 'react');
+  assert.equal(weakestAnswered(t).topic, 'dom');
+  assert.equal(weakestAnswered([{ topic: 'x', status: 'unanswered' }]), null);
 });
 
 test('bestSubmissions keeps the highest points per question', () => {
@@ -95,6 +116,8 @@ test('bloomBreakdown: a level with questions but 0 accuracy is not reached', () 
   const qs = [{ _id: 'a', points: 30, bloom_level: 'analyze' }];
   const b = bloomBreakdown(qs, [{ question_id: 'a', points_earned: 0 }], 'beginner');
   assert.deepEqual([b[3].accuracy, b[3].reached], [0, false]);
+  assert.deepEqual([b[3].question_count, b[3].answered_count], [1, 1]);
+  assert.deepEqual([b[2].question_count, b[2].answered_count, b[2].accuracy], [0, 0, null]);
 });
 
 test('acceptanceRate', () => {

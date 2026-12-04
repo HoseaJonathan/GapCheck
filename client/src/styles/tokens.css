@@ -41,6 +41,7 @@
   --green-soft: #e8f0ea;  /* pale sage surface */
   --green-mid: #d5e0d8;   /* same value as the border: one step, used as a fill */
   --green-ink: #246b50;   /* 5.49:1 on --green-soft */
+  --green-deep: #173d2e;  /* daily puzzle card; --code-ink on it is 10.1:1 */
 
   --amber: #8a5222;       /* warning/weakness. Never red. */
   --amber-soft: #f6ece2;

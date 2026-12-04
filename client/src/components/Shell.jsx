@@ -9,20 +9,26 @@ const NAV = [
   { to: '/assessment', label: 'Assessment' },
 ];
 
-/** Dev/demo only: the admin picks which level's path the whole app shows. A full reload refetches every screen. */
-function AdminLevel({ level }) {
+const LEVEL_OPTIONS = [['new', 'NEW 0–40'], ['beginner', 'BEGINNER 41–70'], ['intermediate', 'INTERMEDIATE 71–100']];
+
+/**
+ * Dev/demo only: the level simulator. Previews the app as a learner of the picked
+ * level; "ASLI" ends it. The server keeps the admin's real level untouched, so this
+ * is a view setting, not a result. A full reload refetches every screen.
+ */
+function AdminLevel({ simulated, actual }) {
   const change = async (e) => {
-    await api.setAdminLevel(e.target.value);
+    await api.setAdminLevel(e.target.value || null);
     window.location.assign('/overview');
   };
   return (
-    <label className="chip" title="Admin: pilih jalur belajar" style={{ display: 'inline-flex', gap: 4, alignItems: 'center', whiteSpace: 'nowrap' }}>
-      ADMIN
-      <select value={level ?? ''} onChange={change} className="mono" aria-label="Jalur belajar admin"
+    <label className={`chip chip--admin${simulated ? ' chip--sim' : ''}`} title="Admin: simulasi level dashboard"
+      style={{ display: 'inline-flex', gap: 4, alignItems: 'center', whiteSpace: 'nowrap' }}>
+      <span className="chip__word">{simulated ? 'SIMULASI' : 'ADMIN'}</span>
+      <select value={simulated ?? ''} onChange={change} className="mono" aria-label="Simulasi level dashboard"
         style={{ font: 'inherit', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0 }}>
-        <option value="new">NEW</option>
-        <option value="beginner">BEGINNER</option>
-        <option value="intermediate">INTERMEDIATE</option>
+        <option value="">ASLI{actual ? ` (${actual.toUpperCase()})` : ''}</option>
+        {LEVEL_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>
   );
@@ -54,7 +60,9 @@ export default function Shell() {
             ))}
           </nav>
           <div className="search"><span>Search</span><kbd>⌘K</kbd></div>
-          {user?.is_admin ? <AdminLevel level={data?.level ?? user.level} /> : <span className="chip">{streak}-DAY STREAK</span>}
+          {user?.is_admin
+            ? <AdminLevel simulated={user.simulated_level} actual={data?.actual_level ?? user.level} />
+            : <span className="chip">{streak}-DAY STREAK</span>}
           <div className="avatar" title={user?.email}>{initials}</div>
           <button type="button" className="btn--link label" onClick={logout}>KELUAR</button>
         </div>

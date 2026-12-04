@@ -8,7 +8,7 @@ import Module from '../models/Module.js';
 import Progress from '../models/Progress.js';
 import QuizAttempt from '../models/QuizAttempt.js';
 import User from '../models/User.js';
-import { isAdmin, isAdminUser } from './admin.js';
+import { effectiveLevel, isAdmin, isAdminUser } from './admin.js';
 
 /**
  * Per-learner state of modules: progress rows, computed locks and quiz history.
@@ -47,11 +47,12 @@ async function isReviewPath(userId, modules) {
   const pathId = modules[0]?.path_id;
   if (!pathId) return false;
   const [user, path] = await Promise.all([
-    User.findById(userId).select('level').lean(),
+    User.findById(userId).select('level simulated_level role').lean(),
     LearningPath.findById(pathId).select('level').lean(),
   ]);
-  if (!user?.level || !path?.level) return false;
-  return pathAccess(user.level, path.level) === 'review';
+  const level = effectiveLevel(user);
+  if (!level || !path?.level) return false;
+  return pathAccess(level, path.level) === 'review';
 }
 
 /**

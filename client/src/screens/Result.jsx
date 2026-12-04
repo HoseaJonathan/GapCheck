@@ -25,7 +25,7 @@ export default function Result() {
       <h1 style={{ marginTop: 8 }}>
         {data.level.toUpperCase()} <span className="mono faint" style={{ fontSize: 'var(--text-xl)' }}>{data.percentage}%</span>
       </h1>
-      <ScoreTrack score={data.percentage} />
+      <ScoreTrack score={data.percentage} band={data.band} />
       <p style={{ marginTop: 'var(--space-5)' }}>{data.narrative.summary}</p>
 
       <hr className="rule" />
