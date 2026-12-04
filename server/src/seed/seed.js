@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 
-import { BCRYPT_ROUNDS } from '../config.js';
+import { BCRYPT_ROUNDS, JUDGE0_LANGUAGE_ID } from '../config.js';
 import AuthSession from '../models/AuthSession.js';
 import User from '../models/User.js';
 import Question from '../models/Question.js';
@@ -61,7 +61,7 @@ function canonicalSubmission(question, index, user, session) {
   const [verdict, passed_cases, runtime_ms, memory_kb] = canonicalRuns[question.slug];
   const total = question.test_cases.length;
   return {
-    ...base, language_id: 63, verdict, passed_cases, total_cases: total, runtime_ms, memory_kb,
+    ...base, language_id: JUDGE0_LANGUAGE_ID, verdict, passed_cases, total_cases: total, runtime_ms, memory_kb,
     // Same shape recordSubmission stores: visible cases only, hidden ones stay out of the record.
     cases: question.test_cases
       .map((c, i) => ({ c, i }))

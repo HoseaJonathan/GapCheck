@@ -10,7 +10,12 @@ export const LEVEL_LABEL = { new: 'New', beginner: 'Beginner', intermediate: 'In
  * clicking the avatar pins it open until the avatar is clicked again, the user clicks
  * outside, presses Escape, or navigates.
  */
-export default function ProfileMenu({ user, level }) {
+/**
+ * `level` is the account's real level. `simulated` is set only while the admin
+ * previews another level, so the card names both instead of contradicting the
+ * simulator chip.
+ */
+export default function ProfileMenu({ user, level, simulated }) {
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const rootRef = useRef(null);
@@ -54,7 +59,9 @@ export default function ProfileMenu({ user, level }) {
         <div id="profile-card" className="profile-card" role="dialog" aria-label="Info akun">
           <div className="profile-card__name">{user?.profile?.display_name ?? user?.username}</div>
           <dl className="profile-card__info">
-            <div><dt>Level</dt><dd>{LEVEL_LABEL[level] ?? level ?? '—'}</dd></div>
+            <div><dt>Level</dt><dd>{simulated
+              ? `${LEVEL_LABEL[simulated] ?? simulated} (simulasi; asli: ${LEVEL_LABEL[level] ?? level ?? '—'})`
+              : LEVEL_LABEL[level] ?? level ?? '—'}</dd></div>
             <div><dt>Email</dt><dd className="profile-card__email">{user?.email}</dd></div>
           </dl>
           <Link to="/settings" className="profile-card__settings">Pengaturan profil</Link>

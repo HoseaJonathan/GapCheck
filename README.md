@@ -23,11 +23,10 @@ bagian [Menjalankan](#menjalankan) di bawah.
    ```bash
    git clone https://github.com/HoseaJonathan/GapCheck.git
    cd GapCheck
-   git checkout feat/judge0-diagnostic
+   git checkout staging
    docker compose up -d --build
    ```
-   Selama update Judge0 masih direview, branch-nya `feat/judge0-diagnostic`.
-   Setelah di-merge, pakai `staging`. `--build` membangun image Judge0 sekali
+   `--build` membangun image Judge0 sekali
    (unduhan beberapa GB, 10–30 menit tergantung internet).
 3. Terminal kedua, dari folder `GapCheck`:
    ```bash
@@ -54,8 +53,8 @@ bagian [Menjalankan](#menjalankan) di bawah.
 
 Soal coding di tes diagnostik sekarang dinilai oleh **Judge0 asli**: kode siswa
 benar-benar dijalankan terhadap setiap test case, tidak lagi disimulasikan.
-Update ini ada di branch **`feat/judge0-diagnostic`** dan akan di-merge ke
-`staging` setelah dicek bersama.
+Update ini sudah di-merge ke **`staging`** (4 Desember 2026), bersama
+pengaturan profil dan simulator level admin.
 
 ### Yang dibutuhkan di laptop
 
@@ -76,7 +75,7 @@ Git Bash.
 2. **Ambil branch-nya:**
    ```bash
    git fetch
-   git checkout feat/judge0-diagnostic
+   git checkout staging
    git pull
    ```
 3. **Build dan nyalakan MongoDB + Judge0:**
@@ -145,8 +144,8 @@ data demo.
 
 ### Kembali ke branch lain
 
-`git checkout staging` seperti biasa. Container Judge0 boleh tetap jalan; versi
-lama server tidak memakainya. Untuk mematikan semuanya: `docker compose down`
+`git checkout <branch>` seperti biasa. Container Judge0 boleh tetap jalan; branch
+yang dibuat sebelum update Judge0 tidak memakainya. Untuk mematikan semuanya: `docker compose down`
 (data tetap ada).
 
 **Mengosongkan ruang disk** (kalau tidak lagi memakai Judge0):
@@ -180,6 +179,13 @@ Hal yang perlu diketahui:
 - **Node.js 22 di dalam Judge0.** Judge0 CE bawaan hanya punya Node 12, yang tidak
   mengenal `??` padahal modul mengajarkannya. Image di `judge0/Dockerfile`
   menambahkan Node 22.20.0 dan Express 4.21.2.
+- **Belum bisa menjalankan Judge0?** Tanpa Judge0, setiap soal coding di tes
+  dijawab `503 judge_unavailable` (soal MCQ tetap dinilai). Untuk mengerjakan
+  tampilan saja, tulis `JUDGE_MODE=fake` di `server/.env` lalu restart server.
+  **Jangan pernah** memakai mode `fake` untuk responden sungguhan: penilai
+  pengganti itu menerima hampir semua kode yang cukup panjang, sehingga skor dan
+  analisis gap tidak valid. Kembalikan ke `JUDGE_MODE=judge0` (atau hapus
+  barisnya) setelah selesai.
 - **Kalau Judge0 mati saat tes,** submission tidak dinilai salah: siswa melihat
   "Penilai kode sedang tidak tersedia", boleh mengirim ulang, atau menekan
   "Lewati soal ini" lalu kembali nanti. Server juga
@@ -211,19 +217,17 @@ sekali jalan, satu untuk server, satu untuk klien.
 ```bash
 git clone https://github.com/HoseaJonathan/GapCheck.git
 cd GapCheck
-git checkout feat/judge0-diagnostic
+git checkout staging
 ```
 
-Versi terbaru tim ada di branch `staging`. Update Judge0 ada di
-`feat/judge0-diagnostic` sampai di-merge ke `staging`; setelah itu pakai
-`git checkout staging`.
+Versi terbaru tim ada di branch `staging` (sudah termasuk update Judge0).
 
 **Sudah pernah clone sebelumnya?** Tidak perlu clone ulang. Dari folder
 `GapCheck`:
 
 ```bash
 git fetch
-git checkout feat/judge0-diagnostic
+git checkout staging
 git pull
 ```
 

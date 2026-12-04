@@ -59,7 +59,7 @@ export default function Shell() {
           {user?.is_admin
             ? <AdminLevel simulated={user.simulated_level} actual={data?.actual_level ?? user.level} />
             : <span className="chip">{streak}-DAY STREAK</span>}
-          <ProfileMenu user={user} level={data?.actual_level ?? user?.level} />
+          <ProfileMenu user={user} level={data?.actual_level ?? user?.level} simulated={user?.simulated_level} />
         </div>
       </header>
       <main><Outlet /></main>
