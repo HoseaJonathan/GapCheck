@@ -2,11 +2,58 @@
 # so every clone or worktree gets its own container and an empty volume.
 name: gapcheck
 
+x-judge0-logging: &judge0-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: 100M
+
 services:
   mongo:
     image: mongo:7
     ports: ["27017:27017"]
     volumes: [gapcheck-mongo:/data/db]
 
+  # Judge0 grades diagnostic code questions. First run: `docker compose up -d --build`.
+  # judge0/judge0.conf explains every setting that differs from the official release.
+  judge0-server:
+    build: ./judge0
+    image: gapcheck-judge0:1.13.1-node22
+    volumes: ["./judge0/judge0.conf:/judge0.conf:ro"]
+    # Localhost only: the sandbox runs arbitrary code and has no authentication.
+    ports: ["127.0.0.1:2358:2358"]
+    # isolate (the sandbox) needs it.
+    privileged: true
+    # Real memory cap: the per-process limit in judge0.conf only bounds address space.
+    mem_limit: 2g
+    depends_on: [judge0-db, judge0-redis]
+    restart: unless-stopped
+    <<: *judge0-logging
+
+  judge0-workers:
+    image: gapcheck-judge0:1.13.1-node22
+    command: ["./scripts/workers"]
+    volumes: ["./judge0/judge0.conf:/judge0.conf:ro"]
+    privileged: true
+    mem_limit: 2g
+    depends_on: [judge0-server]
+    restart: unless-stopped
+    <<: *judge0-logging
+
+  judge0-db:
+    image: postgres:16.2
+    env_file: ./judge0/judge0.conf
+    volumes: [gapcheck-judge0-db:/var/lib/postgresql/data/]
+    restart: unless-stopped
+    <<: *judge0-logging
+
+  judge0-redis:
+    image: redis:7.2.4
+    command: ["bash", "-c", 'docker-entrypoint.sh --appendonly no --requirepass "$$REDIS_PASSWORD"']
+    env_file: ./judge0/judge0.conf
+    restart: unless-stopped
+    <<: *judge0-logging
+
 volumes:
   gapcheck-mongo:
+  gapcheck-judge0-db:

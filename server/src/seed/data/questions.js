@@ -226,7 +226,8 @@ export const questions = [
     slug: 'questions-difficulty-filter', title: 'GET /questions?difficulty=',
     difficulty: 'hard', bloom_level: 'apply', tags: ['express', 'rest-api'],
     description:
-      'Bangun handler GET /questions yang menerima query param difficulty opsional.',
+      'Bangun handler GET /questions yang menerima query param difficulty opsional.\n\n'
+      + 'Judge menyediakan modul ./questions-data berisi array soal { slug, difficulty, is_published }.',
     requirements: [
       'Tanpa parameter: kembalikan semua soal yang is_published true.',
       'Nilai valid (easy | medium | hard): kembalikan hanya soal dengan difficulty itu.',
@@ -239,7 +240,7 @@ export const questions = [
       expected: '200 [ { "slug": "array-utils", "difficulty": "medium", ... } ]',
     },
     base_code:
-      "const express = require('express');\nconst router = express.Router();\n\nrouter.get('/questions', (req, res) => {\n  // your code here\n});\n\nmodule.exports = router;\n",
+      "const questions = require('./questions-data'); // disediakan judge\nconst express = require('express');\nconst router = express.Router();\n\nrouter.get('/questions', (req, res) => {\n  // your code here\n});\n\nmodule.exports = router;\n",
     test_cases: [
       { name: 'no parameter', stdin: '/questions', expected_output: '200:all', is_hidden: false },
       { name: 'valid value', stdin: '/questions?difficulty=medium', expected_output: '200:filtered', is_hidden: false },

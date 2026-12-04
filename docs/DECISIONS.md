@@ -61,6 +61,10 @@ terpengaruh**.
   konfigurasi Judge0, kasus uji black box untuk verdict TLE.
 - **Rekomendasi.** 5 detik. Lebih ketat, lebih cepat memberi umpan balik, dan
   cukup longgar untuk soal setingkat Intermediate. Prototipe memakai 5000 ms.
+- **Diterapkan di Judge0 (sub-proyek 3).** `judge0/judge0.conf` memakai
+  `CPU_TIME_LIMIT=5` dan `WALL_TIME_LIMIT=5`. Wall clock-lah yang benar-benar
+  berlaku, karena sandbox berjalan tanpa cgroup (lihat I2). BAB 3 tinggal
+  disamakan menjadi 5 detik.
 
 ### A4. Retake dan checkpoint
 
@@ -556,3 +560,158 @@ Belum ada di mockup Figma maupun BAB 3; keduanya perlu ditambahkan.
 
 Pada tabel `users`, `username` kini unik (sesuai rancangan semula) dan `email`
 disimpan dalam huruf kecil.
+
+## I. Judge0 self-hosted untuk tes diagnostik
+
+**Keputusan sudah diambil dan diterapkan di kode** (sub-proyek 3, spec
+`docs/superpowers/specs/2026-11-23-judge0-diagnostic-design.md`). Soal coding di
+tes diagnostik dan checkpoint dinilai oleh Judge0 yang benar-benar menjalankan
+kode siswa terhadap setiap test case. `fakeJudge0()` hanya dipakai unit test.
+Latihan coding di modul belum ada; penghubungnya dirancang agar bisa dipakai
+ulang.
+
+### I1. Image Judge0 sendiri dengan Node.js 22
+
+- **Masalah.** Judge0 CE 1.13.1 (rilis terbaru) hanya menyediakan Node.js 12.14.
+  Node 12 tidak mengenal `??`, padahal modul error middleware mengajarkan
+  `err.status ?? 500`. Siswa yang menulis persis seperti yang diajarkan akan
+  mendapat SyntaxError dan dinilai salah karena versi Node, bukan kemampuannya.
+- **Keputusan.** `judge0/Dockerfile` membangun image dari `judge0/judge0:1.13.1`
+  dan menambahkan Node.js 22.20.0 (versi yang sama dengan server Gap Check,
+  checksum diverifikasi) serta Express 4.21.2. Bahasa baru didaftarkan dengan id
+  **1063**, "JavaScript (Node.js 22.20.0)". Express 4 dipasang karena soal
+  `async-error-middleware` menyatakan "judge memakai Express 4".
+
+### I2. Sandbox tanpa cgroup (Docker Desktop di Windows)
+
+- **Masalah.** Docker Desktop di Windows (WSL2) memakai cgroup v2, sedangkan
+  sandbox `isolate` di Judge0 1.13.1 butuh cgroup v1. Tanpa penyesuaian, setiap
+  submission berakhir `Internal Error`.
+- **Keputusan.** `ENABLE_PER_PROCESS_AND_THREAD_TIME_LIMIT=true` dan
+  `ENABLE_PER_PROCESS_AND_THREAD_MEMORY_LIMIT=true` membuat `isolate` berjalan
+  tanpa cgroup. Pengaturan Windows/WSL tidak perlu diubah.
+- **Konsekuensi yang harus disebut di BAB 3/4.**
+  - Batas memori per proses berupa batas *address space*. V8 memesan ruang
+    virtual besar sejak awal, sehingga batasnya dinaikkan ke 4 GB
+    (`MEMORY_LIMIT=4000000`). Batas memori nyata dipasang di level container
+    (`mem_limit: 2g`). Angka `memory_kb` dari Judge0 hanya informasi, bukan dasar
+    verdict.
+  - Tanpa cgroup, waktu CPU program yang dihentikan tidak terukur (infinite loop
+    melaporkan 0,002 s). Batas yang benar-benar berlaku adalah **wall clock 5
+    detik** (`WALL_TIME_LIMIT=5`, keputusan A3). Untuk verdict Time Limit
+    Exceeded, `runtime_ms` diisi batas itu (5000 ms), seperti perilaku stub
+    sebelumnya.
+  - Submission tidak boleh meminta akses jaringan (`ALLOW_ENABLE_NETWORK=false`);
+    sandbox juga tidak punya loopback.
+
+### I3. Driver per soal dan perbandingan output
+
+- Soal coding ditulis sebagai "tulis fungsi + `module.exports`", sedangkan
+  Judge0 menjalankan program yang membaca stdin dan mencetak stdout. Setiap soal
+  mendapat driver (`server/src/judge/drivers/<slug>.js`) yang menulis kode siswa
+  ke `solution.js`, memanggil fungsinya dengan input test case, lalu mencetak
+  satu baris output kanonik. Nomor baris di pesan error merujuk ke kode siswa.
+- Semua cara siswa mencetak (`console.*`, termasuk `console.dir`, dan
+  `process.stdout.write`) dialihkan ke stderr, sehingga cetakan debug tidak
+  merusak output yang dibandingkan. Driver keluar tepat setelah mencetak
+  hasilnya, sehingga timer yang tertinggal di kode siswa tidak mengubah jawaban
+  benar menjadi Time Limit Exceeded.
+- Untuk `array-utils` dan `group-by-key`, urutan key objek hasil tidak dinilai
+  (driver mengurutkan key sebelum mencetak). Ketentuan soal tidak menyebut
+  urutan key.
+- Di `retry-with-backoff`, `util.promisify(setTimeout)` sebagai `sleep` tetap
+  dicatat jedanya.
+- `expected_output` **tidak** dikirim ke Judge0. Server membandingkan stdout dan
+  `expected_output` setelah spasi/baris kosong di akhir dipangkas
+  (`trimEnd`), lalu harus sama persis.
+- Untuk soal `questions-difficulty-filter`, `200:all`/`200:filtered` dinilai
+  dari himpunan soal yang dikembalikan; urutannya tidak dinilai.
+- Template awal yang dikirim tanpa perubahan tidak dikirim ke Judge0 dan
+  langsung dinilai Wrong Answer dengan 0 kasus lulus.
+- Setiap soal punya solusi referensi (`server/src/judge/reference/`).
+  `npm test` membuktikan dengan Node lokal bahwa referensi lulus semua kasus dan
+  template tidak; `npm run judge:check` membuktikan hal yang sama terhadap
+  Judge0 yang menyala. Tidak ada test case yang harus diubah.
+
+### I4. Perubahan isi soal (instrumen penelitian)
+
+- **`questions-difficulty-filter`.** Soal ini tidak menyebut dari mana handler
+  mendapat data soal, dan template-nya tidak menyediakannya, sehingga soal tidak
+  bisa dikerjakan. Template kini diawali
+  `const questions = require('./questions-data'); // disediakan judge`, dan
+  deskripsinya menyebut modul `./questions-data` berisi array
+  `{ slug, difficulty, is_published }`. Ketentuan dan test case tidak berubah.
+  Catat perubahan ini kalau BAB 3 memuat isi soal.
+- **Data uji driver mengikuti bunyi soal.** Ketentuan 2 ("kembalikan hanya soal
+  dengan difficulty itu") tidak menyebut `is_published`; hanya ketentuan 1 (tanpa
+  parameter) yang menyebutnya. Satu-satunya soal draft di data driver karena itu
+  ber-difficulty `hard`, yang tidak dipakai test case mana pun untuk filter.
+  Handler yang menyaring draft hanya saat tanpa parameter tetap lulus semua kasus.
+
+### I5. Saat Judge0 tidak tersedia
+
+- `POST /submit` membalas **503 `judge_unavailable`** kalau Judge0 tidak
+  terjangkau, menolak batch, gagal internal (status 13/14), atau belum selesai
+  dalam 20 detik. Submission **tidak disimpan**, jadi skor tidak berubah, dan
+  layar asesmen meminta siswa mengirim ulang. Tombol "Submit and continue" tidak
+  pindah soal; tombol "Lewati soal ini" muncul agar siswa bisa lanjut ke soal
+  lain (termasuk MCQ yang tidak butuh Judge0) dan kembali nanti.
+- Penilaian butuh beberapa detik. Kalau sesi selesai (timer habis atau "Selesai")
+  saat kode masih dinilai, server membalas 409 `session_finished` dan tidak
+  menyimpan submission itu, karena skor sesi sudah dikunci. Klien menunggu submit
+  yang sedang berjalan sebelum menyelesaikan sesi, jadi jawaban yang dikirim
+  sebelum batas waktu tetap tersimpan.
+- Kalau `JUDGE_MODE` kosong, server memakai Judge0. Penilai palsu hanya aktif
+  dengan `JUDGE_MODE=fake` (unit test), dan server mencetak peringatan saat itu.
+
+### I6. Umpan balik di tes diagnostik
+
+- Siswa melihat verdict, lulus/gagal per test case yang terlihat, poin, dan
+  waktu, **ditambah pesan error saat kode crash** (`error_message`). Contohnya
+  lokasi `solution.js:2`, baris kode, penunjuk `^`, dan `SyntaxError: missing )
+  after argument list`.
+- Pesan error hanya diambil dari test case **terlihat** yang crash. Kalau hanya
+  test case tersembunyi yang crash, pesannya umum ("Kode crash pada kasus uji
+  tersembunyi."). Path sandbox, kode driver, frame Node internal, dan cetakan
+  debug siswa dibuang; panjangnya paling banyak 10 baris / 600 karakter.
+- Output siswa dan output yang diharapkan tidak pernah ditampilkan di
+  diagnostik.
+- Token Judge0 (`judge0_token`, `judge0_tokens`) tidak pernah dikirim ke klien.
+  Judge0 lokal tidak memakai autentikasi, dan sebuah token membuka stdin test
+  case-nya di Judge0, termasuk test case tersembunyi. Latihan coding di modul nanti boleh memberi umpan balik lebih
+  lengkap.
+
+### I7. Ancaman validitas yang tersisa
+
+- **Waktu sesi tetap berjalan saat Judge0 mati.** Siswa yang mendapat
+  `judge_unavailable` kehilangan waktu. Peneliti menjalankan
+  `npm run judge:check` sebelum setiap sesi responden.
+- **Paralelisme di `promise-all-prices` tidak diuji.** Ketentuan soal meminta
+  `Promise.all`, tetapi tidak ada test case yang membedakannya dari `await`
+  berurutan. Solusi berurutan tetap Accepted.
+- **Waktu eksekusi bukan ukuran kemampuan.** Dengan batas wall clock dan tanpa
+  cgroup, `runtime_ms` dipengaruhi beban laptop. Angka itu hanya ditampilkan,
+  tidak masuk skor.
+
+### I8. Catatan untuk BAB 3
+
+**Diagram urutan submit** (menggantikan panah "backend → Judge0" yang lama):
+
+1. Klien `POST /submit { session_id, question_id, submitted_code }`.
+2. Server memeriksa sesi dan soal, lalu membangun satu program per test case
+   (driver + kode siswa).
+3. Server `POST /submissions/batch` ke Judge0 dan menerima satu token per test
+   case.
+4. Server mem-poll `GET /submissions/batch?tokens=…` sampai semua selesai
+   (maksimal 20 detik).
+5. Server membandingkan output setiap kasus, menentukan verdict dan partial
+   credit, menyimpan `submissions`, lalu membalas klien.
+6. Kalau langkah 3–4 gagal: 503 `judge_unavailable`, tidak ada yang disimpan.
+
+**Tambahan pada tabel `submissions`** (melengkapi C2):
+
+| Nama Field | Tipe Data | Keterangan |
+|---|---|---|
+| `error_message` | String | Pesan error yang sudah dibersihkan dari test case terlihat yang crash; ditampilkan saat verdict Runtime Error. |
+| `judge0_tokens` | Array of String | Token Judge0, satu per test case (eksekusi batch). `judge0_token` tetap ada untuk data seed. Keduanya hanya dipakai server dan tidak pernah dikirim ke klien. |
+| `language_id` | Number | Kini selalu `1063` (JavaScript, Node.js 22.20.0) untuk soal coding; tidak diisi untuk soal MCQ. |

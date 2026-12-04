@@ -73,3 +73,25 @@ export const ADMIN_ENABLED = process.env.NODE_ENV !== 'production';
 
 /** A module quiz is passed at or above this score ratio. */
 export const QUIZ_PASS_THRESHOLD = 0.7;
+
+/**
+ * Who grades code questions. Anything but "fake" means Judge0, so an old .env without
+ * JUDGE_MODE can never silently score respondents with the stand-in judge.
+ */
+export const JUDGE_MODE = process.env.JUDGE_MODE === 'fake' ? 'fake' : 'judge0';
+export const JUDGE0_URL = process.env.JUDGE0_URL || 'http://localhost:2358';
+/** Language registered by judge0/gapcheck_languages.rb: JavaScript (Node.js 22.20.0). */
+export const JUDGE0_LANGUAGE_ID = Number(process.env.JUDGE0_LANGUAGE_ID || 1063);
+
+function parseHeaders(name) {
+  const raw = process.env[name];
+  if (!raw) return {};
+  try {
+    const value = JSON.parse(raw);
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+  } catch { /* fall through to the error below */ }
+  throw new Error(`${name} harus berupa objek JSON, misalnya {"X-Auth-Token":"..."}.`);
+}
+
+/** Extra headers for a Judge0 that needs them (an auth token, or RapidAPI's key and host). */
+export const JUDGE0_AUTH_HEADERS = parseHeaders('JUDGE0_AUTH_HEADERS');

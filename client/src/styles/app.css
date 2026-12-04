@@ -534,6 +534,8 @@ a.step-module:hover .step-module__title { color: var(--green); }
 .tab.is-active { color: var(--code-ink); border-bottom: 2px solid var(--code-key); }
 .cases { border-top: 1px solid #2a332d; padding: var(--space-4); display: flex; flex-direction: column; gap: 6px; }
 .case { display: flex; align-items: center; gap: var(--space-3); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--code-dim); }
+/* Crash report from the judge (solution.js line, caret, error): keep its line breaks and alignment. */
+.case__error { margin: 4px 0 0; padding: var(--space-3); background: #1f2622; border-radius: 4px; font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.5; color: #e6b98a; white-space: pre-wrap; overflow-x: auto; }
 .case__state { width: 8px; height: 8px; border-radius: 2px; background: var(--code-dim); }
 .case__state.is-pass { background: var(--code-key); }
 .case__state.is-fail { background: #c9803f; }
