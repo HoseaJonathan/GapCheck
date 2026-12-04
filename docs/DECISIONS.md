@@ -362,7 +362,7 @@ peserta mengirim ulang jawaban. Tulis bersama keputusan A1.
 
 Materi setiap modul pembelajaran disusun berdasarkan dokumentasi resmi dari
 teknologi yang dibahas, yaitu MDN Web Docs untuk JavaScript dan Web API,
-dokumentasi resmi Express.js, Node.js, dan React, serta RFC 9110 untuk semantik
+dokumentasi resmi Express.js, Node.js, React, dan Vite, serta RFC 9110 untuk semantik
 kode status HTTP. Setiap klaim teknis pada isi materi dan pada pembahasan kuis
 diverifikasi terhadap sumber tersebut sebelum dimasukkan ke dalam sistem.
 Sumber yang digunakan disimpan pada field `references` di koleksi `modules` dan
@@ -380,7 +380,7 @@ perilakunya berbeda antarversi menyebutkan versi yang dimaksud secara eksplisit.
   Express v5*). Soal dan pembahasan kini menyebutkan Express 5. Kunci jawaban tidak
   berubah.
 
-### Daftar Pustaka (draf, format diakses 25 Oktober 2026)
+### Daftar Pustaka (draf; diakses 25 Oktober 2026, entri bertanda * diakses 27 November 2026)
 
 Sesuaikan dengan gaya sitasi yang dipakai di dokumen proposal.
 
@@ -391,16 +391,21 @@ Sesuaikan dengan gaya sitasi yang dipakai di dokumen proposal.
 - Express.js. (t.t.). *Upgrade to Express v5*. https://expressjs.com/en/guide/migrating-5.html
 - Express.js. (t.t.). *Using middleware*. https://expressjs.com/en/guide/using-middleware.html
 - Fielding, R., Nottingham, M., & Reschke, J. (Ed.). (2022). *RFC 9110: HTTP semantics*. IETF. https://httpwg.org/specs/rfc9110.html
+- MDN Web Docs. (t.t.). *AbortController*. https://developer.mozilla.org/en-US/docs/Web/API/AbortController *
+- MDN Web Docs. (t.t.). *AbortSignal: timeout() static method*. https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static *
 - MDN Web Docs. (t.t.). *Array.prototype.filter()*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/filter
 - MDN Web Docs. (t.t.). *Array.prototype.find()*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/find
+- MDN Web Docs. (t.t.). *Array.prototype.forEach()*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/forEach *
 - MDN Web Docs. (t.t.). *Array.prototype.map()*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map
 - MDN Web Docs. (t.t.). *Array.prototype.reduce()*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce
 - MDN Web Docs. (t.t.). *Arrow function expressions*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Functions/Arrow_functions
 - MDN Web Docs. (t.t.). *async function*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function
 - MDN Web Docs. (t.t.). *const*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/const
+- MDN Web Docs. (t.t.). *Cross-Origin Resource Sharing (CORS)*. https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS *
 - MDN Web Docs. (t.t.). *Document: querySelector() method*. https://developer.mozilla.org/en-US/docs/Web/API/Document/querySelector
 - MDN Web Docs. (t.t.). *Equality comparisons and sameness*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Equality_comparisons_and_sameness
 - MDN Web Docs. (t.t.). *EventTarget: addEventListener() method*. https://developer.mozilla.org/en-US/docs/Web/API/EventTarget/addEventListener
+- MDN Web Docs. (t.t.). *Express tutorial part 4: Routes and controllers*. https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Server-side/Express_Nodejs/routes *
 - MDN Web Docs. (t.t.). *Expressions and operators*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Expressions_and_operators
 - MDN Web Docs. (t.t.). *Functions*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Functions
 - MDN Web Docs. (t.t.). *HTTP response status codes*. https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status
@@ -408,15 +413,19 @@ Sesuaikan dengan gaya sitasi yang dipakai di dokumen proposal.
 - MDN Web Docs. (t.t.). *Node: textContent property*. https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent
 - MDN Web Docs. (t.t.). *Promise.all()*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/all
 - MDN Web Docs. (t.t.). *Promise.allSettled()*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/allSettled
+- MDN Web Docs. (t.t.). *Promise.race()*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/race *
 - MDN Web Docs. (t.t.). *typeof*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/typeof
 - MDN Web Docs. (t.t.). *Using promises*. https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises
+- MDN Web Docs. (t.t.). *Using the Fetch API*. https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch *
 - MDN Web Docs. (t.t.). *Window: fetch() method*. https://developer.mozilla.org/en-US/docs/Web/API/Window/fetch
 - Node.js. (t.t.). *Command-line API: --unhandled-rejections*. https://nodejs.org/api/cli.html#--unhandled-rejectionsmode
 - React. (t.t.). *Conditional rendering*. https://react.dev/learn/conditional-rendering
+- React. (t.t.). *Reusing logic with custom hooks*. https://react.dev/learn/reusing-logic-with-custom-hooks *
 - React. (t.t.). *State as a snapshot*. https://react.dev/learn/state-as-a-snapshot
 - React. (t.t.). *Synchronizing with effects*. https://react.dev/learn/synchronizing-with-effects
 - React. (t.t.). *useEffect*. https://react.dev/reference/react/useEffect
 - typescript-eslint. (t.t.). *return-await*. https://typescript-eslint.io/rules/return-await/
+- Vite. (t.t.). *Server options*. https://vite.dev/config/server-options *
 
 ### Jalur New: susunan Bloom
 
@@ -427,8 +436,26 @@ dasar — *remember*; (2) Fungsi: parameter, return, dan arrow function —
 elemen dan menangani event di DOM — *apply*; (5) Method array: map, filter, dan
 find — *understand*; (6) reduce dan menampilkan hasil array ke DOM — *apply*.
 Setiap langkah jalur (Dasar JavaScript, Manipulasi DOM, Method array) berakhir
-pada tingkat *apply*. Jumlah modul jalur New (6) sesuai mockup; jalur
-Intermediate masih 2 dari 7 dan belum memuat modul *analyze*.
+pada tingkat *apply*. Jumlah modul jalur New (6) sesuai mockup.
+
+### Jalur Intermediate: susunan Bloom
+
+Jalur Intermediate kini berisi tujuh modul, sesuai mockup, dan mengikuti
+pemetaan Intermediate → *Apply* menuju *Analyze*. Setiap langkah dimulai dari
+menerapkan pola dan berakhir pada menganalisis kode yang salah: (1) Retry dengan
+exponential backoff — *apply*; (2) Batas waktu dan pembatalan (Promise.race,
+AbortController) — *apply*; (3) Mendiagnosis bug asinkron: await yang hilang dan
+race condition — *analyze*; (4) Menyusun middleware Express — *apply*;
+(5) Memisahkan lapisan: router, controller, dan service — *analyze*; (6) Custom
+hook untuk data server — *apply*; (7) Menelusuri request dari React sampai Express
+(proxy, CORS, cookie) — *analyze*. Langkah "React dan data server" yang
+sebelumnya berisi 0 modul kini berisi dua. Tingkat *Evaluate* dan *Create* tetap
+terkunci karena berada di luar batas cakupan Intermediate. Jumlah modul seluruh
+jalur kini 6 + 9 + 7 = 22, sesuai B2.
+
+Modul 3 memakai `forEach` dengan callback async dan pembaruan baca-ubah-tulis
+sebagai bahan diagnosis; tidak ada soal diagnostik yang solusinya sama, sehingga
+modul baru ini tidak menambah ancaman validitas pada bagian D.
 
 ### Akun admin (alat pengembangan, bukan fitur skripsi)
 

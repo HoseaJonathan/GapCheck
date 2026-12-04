@@ -7,7 +7,7 @@ import {
   REFRESH_COOKIE, accessTokenOf, clearAuthCookies, requireAuth, setAuthCookies,
 } from '../middleware/auth.js';
 import User from '../models/User.js';
-import { isAdminUser } from '../services/admin.js';
+import { isAdminUser, levelsOf } from '../services/admin.js';
 import { clearFailures, lockedFor, recordFailure } from '../services/loginLimiter.js';
 import {
   createSession, revokeByRefreshToken, revokeSession, rotateRefreshToken, verifyAccessToken,
@@ -20,6 +20,8 @@ const publicUser = (u) => ({
   level: u.level, diagnostic_status: u.diagnostic_status,
   profile: u.profile, statistics: u.statistics,
   is_admin: isAdminUser(u),
+  // Simulator pick; levelsOf() keeps it null for a learner whatever the document holds.
+  simulated_level: levelsOf(u).simulated,
 });
 
 // Compared against when the email is unknown, so a miss costs the same bcrypt time as a

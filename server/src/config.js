@@ -58,6 +58,12 @@ export const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017
 /** A topic counts as solid at or above this score ratio, as a gap below GAP_TOPIC_THRESHOLD. */
 export const SOLID_TOPIC_THRESHOLD = 0.75;
 export const GAP_TOPIC_THRESHOLD = 0.5;
+/**
+ * A topic needs at least this many answered questions before its accuracy is
+ * read as a measurement; below it the figure is still shown but flagged as
+ * limited evidence. Display only: classification never uses it.
+ */
+export const MIN_TOPIC_EVIDENCE = 2;
 
 /**
  * The admin role is a dev/demo tool (open every module, see quiz keys, switch path,

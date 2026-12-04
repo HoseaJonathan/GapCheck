@@ -5,9 +5,10 @@ import Module from '../models/Module.js';
 import Progress from '../models/Progress.js';
 import QuizAttempt from '../models/QuizAttempt.js';
 import User from '../models/User.js';
+import { weakestAnswered } from '../analytics.js';
 import { loadLatestAnalysis } from './analysis.js';
 import { moduleStatuses, progressMap } from './progression.js';
-import { isAdmin } from './admin.js';
+import { effectiveLevel, isAdmin } from './admin.js';
 
 export { progressMap };
 
@@ -36,7 +37,7 @@ export const stepsWithCounts = (path, modules) =>
   path.steps.map((step) => ({ ...step, module_count: modules.filter((m) => m.topic === step.topic).length }));
 
 async function weakestTopic(userId) {
-  return (await loadLatestAnalysis(userId))?.topics.at(-1)?.topic ?? null;
+  return weakestAnswered((await loadLatestAnalysis(userId))?.topics)?.topic ?? null;
 }
 
 const pathModules = (pathId) => Module.find({ path_id: pathId }).select(OUTLINE).sort({ order: 1 }).lean();
@@ -57,7 +58,7 @@ async function isLocked(userId, mod) {
 export async function listModules(userId) {
   const user = await User.findById(userId).lean();
   if (!user) throw new HttpError(401, 'unknown_user');
-  const { modules } = await loadPath(user.level);
+  const { modules } = await loadPath(effectiveLevel(user));
   const statuses = await moduleStatuses(userId, modules);
   return modules.map((m) => withStatus(m, statuses));
 }

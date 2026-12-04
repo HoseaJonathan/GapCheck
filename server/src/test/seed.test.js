@@ -43,8 +43,8 @@ describe('seed', () => {
     assert.equal(await Question.countDocuments({ difficulty: 'easy' }), 5);
     assert.equal(await Question.countDocuments({ is_published: true }), 15);
     assert.equal(await LearningPath.countDocuments(), 3);
-    assert.equal(await Module.countDocuments(), 17);
-    assert.equal(await User.countDocuments(), 3);
+    assert.equal(await Module.countDocuments(), 22);
+    assert.equal(await User.countDocuments(), 4);
     assert.equal(await Progress.countDocuments(), 2);
     assert.equal(await QuizAttempt.countDocuments(), 1);
   });
@@ -111,7 +111,7 @@ describe('seed', () => {
     assert.deepEqual(counts, { async: 4, 'rest-api': 3, react: 2 });
   });
 
-  it('new path has 6 modules climbing Bloom from remember, intermediate keeps its two samples', async () => {
+  it('new path has 6 modules climbing Bloom from remember, intermediate has 7 climbing from apply to analyze', async () => {
     const outline = async (level) => {
       const path = await LearningPath.findOne({ level }).lean();
       assert.equal(path.steps.length, 3, level);
@@ -126,19 +126,44 @@ describe('seed', () => {
       [5, 'array-methods', 'understand', 'Method array: map, filter, dan find'],
       [6, 'array-methods', 'apply', 'reduce dan menampilkan hasil array ke DOM'],
     ]);
-    // Every step of the new path now has modules, so no step shows a count of 0.
-    const newPath = await LearningPath.findOne({ level: 'new' }).lean();
-    const newModules = await Module.find({ path_id: newPath._id }).lean();
-    for (const s of newPath.steps) assert.ok(newModules.some((m) => m.topic === s.topic), s.topic);
     assert.deepEqual(await outline('intermediate'), [
       [1, 'async', 'apply', 'Retry dengan exponential backoff'],
-      [2, 'express', 'apply', 'Menyusun middleware Express'],
+      [2, 'async', 'apply', 'Batas waktu dan pembatalan (Promise.race, AbortController)'],
+      [3, 'async', 'analyze', 'Mendiagnosis bug asinkron: await yang hilang dan race condition'],
+      [4, 'express', 'apply', 'Menyusun middleware Express'],
+      [5, 'express', 'analyze', 'Memisahkan lapisan: router, controller, dan service'],
+      [6, 'react', 'apply', 'Custom hook untuk data server'],
+      [7, 'react', 'analyze', 'Menelusuri request dari React sampai Express (proxy, CORS, cookie)'],
     ]);
+    // Every step of every path has modules, so no step shows a count of 0, and
+    // the modules of each step sit together in path order (step order = module order).
+    for (const level of ['new', 'beginner', 'intermediate']) {
+      const path = await LearningPath.findOne({ level }).lean();
+      const mods = await Module.find({ path_id: path._id }).sort({ order: 1 }).lean();
+      for (const s of path.steps) assert.ok(mods.some((m) => m.topic === s.topic), `${level} ${s.topic}`);
+      const runs = mods.map((m) => m.topic).filter((t, i, all) => t !== all[i - 1]);
+      assert.deepEqual(runs, path.steps.map((s) => s.topic), level);
+    }
+    // Intermediate is the scope ceiling: each of its steps ends on an analyze module.
+    const inter = await LearningPath.findOne({ level: 'intermediate' }).lean();
+    const interMods = await Module.find({ path_id: inter._id }).sort({ order: 1 }).lean();
+    for (const s of inter.steps) {
+      assert.equal(interMods.filter((m) => m.topic === s.topic).at(-1).bloom_level, 'analyze', s.topic);
+    }
+    assert.equal(inter.outcomes.length, 3);
   });
 
   it('every module has one lead first, 3–6 content blocks, a realistic duration and no stored unlock fields', async () => {
     const modules = await Module.find().lean();
-    assert.equal(modules.length, 17);
+    assert.equal(modules.length, 22);
+    // Bloom ceiling per path (skill: New -> remember, Beginner -> understand, Intermediate -> apply into analyze).
+    // Evaluate and create stay locked everywhere: they open only past the Intermediate scope.
+    const levelOf = Object.fromEntries((await LearningPath.find().lean()).map((p) => [String(p._id), p.level]));
+    const allowed = {
+      new: ['remember', 'understand', 'apply'],
+      beginner: ['remember', 'understand', 'apply'],
+      intermediate: ['apply', 'analyze'],
+    };
     for (const m of modules) {
       const rest = m.body.slice(1);
       assert.equal(m.body[0].type, 'lead', m.title);
@@ -149,7 +174,7 @@ describe('seed', () => {
         if (b.type === 'code') assert.ok(b.label && b.code, m.title);
         else assert.ok(b.text, m.title);
       }
-      assert.ok(['remember', 'understand', 'apply'].includes(m.bloom_level), m.title);
+      assert.ok(allowed[levelOf[String(m.path_id)]].includes(m.bloom_level), `${m.title}: ${m.bloom_level}`);
       assert.ok(m.estimated_minutes >= 10 && m.estimated_minutes <= 30, m.title);
       // Gating is computed from requires, so the old stored labels must not come back.
       assert.equal('unlock_rule' in m, false, m.title);
@@ -159,7 +184,7 @@ describe('seed', () => {
 
   it('every module cites 1–3 references with an https url, a publisher and an ISO access date', async () => {
     const modules = await Module.find().lean();
-    assert.equal(modules.length, 17);
+    assert.equal(modules.length, 22);
     for (const m of modules) {
       assert.ok(m.references.length >= 1 && m.references.length <= 3, m.title);
       const urls = m.references.map((r) => r.url);
@@ -174,7 +199,7 @@ describe('seed', () => {
 
   it('every quiz has 3–5 items, 3–4 options, a key among the options and an explanation', async () => {
     const modules = await Module.find().select('+quiz.correct_answer +quiz.explanation').lean();
-    assert.equal(modules.length, 17);
+    assert.equal(modules.length, 22);
     for (const m of modules) {
       assert.ok(m.quiz.length >= 3 && m.quiz.length <= 5, m.title);
       m.quiz.forEach((item, i) => {
@@ -208,7 +233,12 @@ describe('seed', () => {
       'reduce dan menampilkan hasil array ke DOM': ['b', 'c', 'b', 'd'],
       'Memilih elemen dan menangani event di DOM': ['b', 'd', 'c', 'a'],
       'Retry dengan exponential backoff': ['a', 'c', 'b', 'd'],
+      'Batas waktu dan pembatalan (Promise.race, AbortController)': ['b', 'd', 'a', 'c'],
+      'Mendiagnosis bug asinkron: await yang hilang dan race condition': ['c', 'a', 'd', 'b'],
       'Menyusun middleware Express': ['b', 'a', 'd', 'c'],
+      'Memisahkan lapisan: router, controller, dan service': ['d', 'b', 'a', 'c'],
+      'Custom hook untuk data server': ['a', 'c', 'b', 'd'],
+      'Menelusuri request dari React sampai Express (proxy, CORS, cookie)': ['b', 'd', 'c', 'a'],
     };
     const modules = await Module.find().select('+quiz.correct_answer').lean();
     assert.deepEqual(
@@ -264,10 +294,10 @@ describe('seed', () => {
   it('is idempotent', async () => {
     const result = await seed();
     assert.equal(await Question.countDocuments(), 15);
-    assert.equal(await User.countDocuments(), 3);
+    assert.equal(await User.countDocuments(), 4);
     assert.equal(await Submission.countDocuments(), 15);
     assert.equal(await AssessmentSession.countDocuments(), 5);
-    assert.equal(await Module.countDocuments(), 17);
+    assert.equal(await Module.countDocuments(), 22);
     assert.equal(await Progress.countDocuments(), 2);
     assert.equal(await QuizAttempt.countDocuments(), 1);
     assert.deepEqual([...result.questions.keys()].length, 15);

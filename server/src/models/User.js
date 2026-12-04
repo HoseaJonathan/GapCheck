@@ -10,6 +10,11 @@ const userSchema = new mongoose.Schema(
     // null = has not finished a diagnostic yet; Mongoose needs null listed explicitly in an enum.
     level: { type: String, enum: [null, 'new', 'beginner', 'intermediate'], default: null },
     diagnostic_status: { type: Boolean, default: false },
+    // Admin level simulator (dev/demo): which level's experience the admin previews.
+    // Deliberately apart from `level`, which only finishSession() writes from a real
+    // sitting. Read only through levelsOf(), which ignores it for anyone not an admin
+    // and when ADMIN_ENABLED is off. null = no simulation.
+    simulated_level: { type: String, enum: [null, 'new', 'beginner', 'intermediate'], default: null },
     // 'admin' is the dev/demo account only (see ADMIN_ENABLED); register never sets it.
     role: { type: String, enum: ['learner', 'admin'], default: 'learner' },
     profile: {

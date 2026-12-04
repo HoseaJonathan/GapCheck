@@ -1,4 +1,5 @@
 export const PASSWORD = 'password123';
+export const SUPERADMIN_PASSWORD = 'superadmin';
 
 export const users = {
   hosea: {
@@ -22,6 +23,15 @@ export const users = {
     role: 'admin',
     level: 'new',
     profile: { display_name: 'Admin', initials: 'AD' },
+    statistics: { streak_days: 0, bonus_points: 0 },
+  },
+  // Same admin bypasses as `admin`, with its own password (SUPERADMIN_PASSWORD) for local testing.
+  superadmin: {
+    username: 'superadmin',
+    email: 'superadmin@gapcheck.test',
+    role: 'admin',
+    level: 'new',
+    profile: { display_name: 'Super Admin', initials: 'SA' },
     statistics: { streak_days: 0, bonus_points: 0 },
   },
 };

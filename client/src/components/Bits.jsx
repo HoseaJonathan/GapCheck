@@ -31,20 +31,23 @@ export function Bar({ value, tone = 'green' }) {
   );
 }
 
-/** Score track marked New / Beginner 41 / Intermediate 71 with current position. */
-export function ScoreTrack({ score }) {
+/**
+ * Score track with the band edges the server sends (views.js BAND, built from
+ * scoring.js THRESHOLDS), so the client never carries its own copy of 41 / 71.
+ */
+export function ScoreTrack({ score, band }) {
   return (
     <div>
       <div className="track">
         <div className="track__fill" style={{ width: `${score}%` }} />
-        <div className="track__edge" style={{ left: '41%' }} />
-        <div className="track__edge" style={{ left: '71%' }} />
-        <div style={{ position: 'absolute', left: `${score}%`, top: -7, width: 2, height: 20, background: 'var(--ink)' }} />
+        <div className="track__edge" style={{ left: `${band.beginner}%` }} />
+        <div className="track__edge" style={{ left: `${band.intermediate}%` }} />
+        <div className="track__mark" style={{ left: `${score}%` }} />
       </div>
       <div className="track__labels">
-        <span className="label">NEW 0–40</span>
-        <span className="label">BEGINNER 41</span>
-        <span className="label">INTERMEDIATE 71</span>
+        <span className="label">NEW 0–{band.new}</span>
+        <span className="label">BEGINNER {band.beginner}</span>
+        <span className="label">INTERMEDIATE {band.intermediate}</span>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import AssessmentSession from '../models/AssessmentSession.js';
 import LearningPath from '../models/LearningPath.js';
 import Module from '../models/Module.js';
 import Question from '../models/Question.js';
+import Submission from '../models/Submission.js';
 import User from '../models/User.js';
 import { createSession } from '../services/tokens.js';
 import { seed } from '../seed/seed.js';
@@ -26,6 +27,20 @@ const HOSEA_RETAKE = {
   reason: 'Selesaikan 3 modul lagi di langkah JavaScript asinkron untuk membuka asesmen ulang.',
 };
 const FIRST_DIAGNOSTIC = { allowed: true, kind: 'diagnostic', reason: null };
+
+/** A finished session over `questions`; `wrong` are answered with 0 points, the rest left unanswered. */
+async function finishedSession(user, questions, { wrong = [], result, kind = 'diagnostic' } = {}) {
+  const session = await AssessmentSession.create({
+    user_id: user._id, kind, status: 'finished', question_ids: questions.map((q) => q._id),
+    started_at: new Date(), finished_at: new Date(), result,
+  });
+  for (const q of wrong) {
+    await Submission.create({
+      user_id: user._id, question_id: q._id, session_id: session._id, verdict: 'Wrong Answer', points_earned: 0,
+    });
+  }
+  return session;
+}
 
 /** A throwaway user signed in by token, so these cases never touch hosea or nadia. */
 async function tempUser(name, level) {
@@ -61,6 +76,7 @@ describe('result, progress and overview computed from the database', () => {
       'Kamu berada 13.1 poin dari Intermediate. Topik terlemah kamu saat ini adalah async.',
     );
     assert.equal(res.body.user.level, 'beginner');
+    assert.deepEqual(res.body.band, { new: 40, beginner: 41, intermediate: 71 });
     assert.ok(res.body.session_id);
   });
 
@@ -79,12 +95,22 @@ describe('result, progress and overview computed from the database', () => {
     assert.equal(b.sessions.at(-1).label, 'Diagnostic 3');
     assert.equal(b.sessions.at(-1).percentage, 57.93);
     assert.equal(b.weighted_score, 57.93);
-    assert.equal(b.level, 'beginner');
+    assert.equal(b.actual_level, 'beginner');
+    assert.equal(b.simulated_level, null);
+    assert.equal(b.effective_level, 'beginner');
     assert.equal(b.points_to_next_level, 13.1);
+    assert.equal(b.assessed_level, 'beginner');
+    assert.equal(b.latest_session.label, 'Diagnostic 3');
+    assert.equal(b.latest_session.answered_count, 15);
+    assert.equal(String(b.breakdown_session_id), String(b.latest_session._id));
     assert.equal(b.intermediate_threshold, 71);
 
     assert.equal(b.delta_since_first, 23.7);
     assert.equal(b.delta_since_previous, 11.4);
+    assert.equal(b.sessions[0].delta_from_previous, null);
+    assert.equal(b.sessions.at(-1).delta_from_previous, b.delta_since_previous);
+    assert.deepEqual(b.band, { new: 40, beginner: 41, intermediate: 71 });
+    assert.equal(b.topic_gap_threshold, 0.5);
     assert.equal(b.acceptance_rate, 0.67);
 
     assert.equal(b.modules_completed, 1);
@@ -134,8 +160,8 @@ describe('result, progress and overview computed from the database', () => {
     const res = await get(nadia, '/overview');
     assert.equal(res.status, 200);
     assert.equal(res.body.next_up, null);
-    // level null is what tells the client to offer the diagnostic instead of a module.
-    assert.equal(res.body.level, null);
+    // effective_level null is what tells the client to offer the diagnostic instead of a module.
+    assert.equal(res.body.effective_level, null);
     assert.equal(res.body.headline, 'Mulai dengan asesmen diagnostik.');
     assert.equal(res.body.weighted_score, null);
     assert.deepEqual(res.body.in_progress, []);
@@ -174,13 +200,9 @@ describe('result, progress and overview computed from the database', () => {
 
   it('next_up is the next open module even when the weakest topic has no module on the path', async () => {
     const { user, token } = await tempUser('fallback-topic', 'beginner');
-    // One dom question and no answer: dom is the weakest topic, and the beginner path has no dom module.
+    // One dom question answered wrong: dom is the weakest topic, and the beginner path has no dom module.
     const dom = await Question.findOne({ slug: 'dom-query' });
-    await AssessmentSession.create({
-      user_id: user._id, kind: 'diagnostic', status: 'finished', question_ids: [dom._id],
-      started_at: new Date(), finished_at: new Date(),
-      result: { earned: 0, possible: 10, percentage: 0, level: 'beginner' },
-    });
+    await finishedSession(user, [dom], { wrong: [dom], result: { earned: 0, possible: 10, percentage: 0, level: 'beginner' } });
 
     const res = await get(token, '/overview');
     assert.equal(res.status, 200);
@@ -192,11 +214,7 @@ describe('result, progress and overview computed from the database', () => {
     const { user, token } = await tempUser('locked-topic', 'beginner');
     // react is the weakest topic, but its modules (8 and 9) wait on the whole chain before them.
     const react = await Question.findOne({ slug: 'react-props-render' });
-    await AssessmentSession.create({
-      user_id: user._id, kind: 'diagnostic', status: 'finished', question_ids: [react._id],
-      started_at: new Date(), finished_at: new Date(),
-      result: { earned: 0, possible: 20, percentage: 0, level: 'beginner' },
-    });
+    await finishedSession(user, [react], { wrong: [react], result: { earned: 0, possible: 20, percentage: 0, level: 'beginner' } });
 
     const overview = await get(token, '/overview');
     assert.equal(overview.body.next_up.module.order, 1);
@@ -226,11 +244,41 @@ describe('result, progress and overview computed from the database', () => {
     try {
       const res = await get(token, '/overview');
       assert.equal(res.status, 200);
-      assert.equal(res.body.level, 'intermediate');
+      assert.equal(res.body.effective_level, 'intermediate');
       assert.equal(res.body.next_up, null);
     } finally {
       await Module.updateMany({ path_id: parked }, { $set: { path_id: intermediate._id } });
     }
+  });
+
+  it('an unanswered sitting is not read as a measured 0%', async () => {
+    const { user, token } = await tempUser('unanswered', 'new');
+    const react = await Question.findOne({ slug: 'react-props-render' });
+    await finishedSession(user, [react], { result: { earned: 0, possible: 20, percentage: 0, level: 'new' } });
+
+    const progress = (await get(token, '/progress')).body;
+    const topic = progress.topic_accuracy.find((t) => t.topic === 'react');
+    assert.equal(topic.status, 'unanswered');
+    assert.equal(topic.answered_count, 0);
+    // Nothing was measured, so nothing is called the weakest topic or gets the callout.
+    assert.equal(progress.topic_accuracy.some((t) => t.callout), false);
+    assert.equal(progress.latest_session.question_count, 1);
+    assert.equal(progress.latest_session.answered_count, 0);
+    const asked = progress.bloom_levels.find((b) => b.question_count > 0);
+    assert.equal(asked.answered_count, 0);
+
+    const result = (await get(token, '/result')).body;
+    assert.match(result.narrative.summary, /tidak ada soal yang dijawab/);
+    const overview = (await get(token, '/overview')).body;
+    assert.equal(overview.next_up.reason, FALLBACK_REASON);
+  });
+
+  it('path steps count completed modules', async () => {
+    const res = await get(hosea, '/overview');
+    // Hosea has passed module 1 of the beginner path, which sits in the first step.
+    assert.deepEqual(res.body.path_steps.map((s) => s.completed_count), [1, 0, 0]);
+    // Module 2 is open (module 1 passed), 3 and 4 wait on it; later steps wait on the whole chain.
+    assert.deepEqual(res.body.path_steps.map((s) => s.locked_count), [2, 3, 2]);
   });
 
   it('views require a token', async () => {
@@ -267,7 +315,7 @@ describe('result, progress and overview computed from the database', () => {
 
     const overview = await get(nadia, '/overview');
     assert.notEqual(overview.body.weighted_score, null);
-    assert.equal(overview.body.level, finished.body.result.level);
+    assert.equal(overview.body.effective_level, finished.body.result.level);
   });
 });
 

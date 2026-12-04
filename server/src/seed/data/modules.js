@@ -18,10 +18,12 @@ const text = (t) => ({ type: 'text', text: t });
 const callout = (t, tone) => (tone ? { type: 'callout', tone, text: t } : { type: 'callout', text: t });
 const code = (label, src) => ({ type: 'code', label, code: src });
 
-const ref = (title, publisher, url) => ({ title, publisher, url, accessed_at: ACCESSED });
+const ref = (title, publisher, url, accessed_at = ACCESSED) => ({ title, publisher, url, accessed_at });
 
 // Official sources every module's body and quiz were checked against, on this date.
+// Sources added for intermediate modules 2, 3, 5, 6 and 7 were checked on ACCESSED_V3.
 const ACCESSED = '2026-10-25';
+const ACCESSED_V3 = '2026-11-27';
 const MDN = 'MDN Web Docs';
 const SRC = {
   promises: ref('Using promises', MDN, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises'),
@@ -57,6 +59,15 @@ const SRC = {
   arrayFind: ref('Array.prototype.find()', MDN, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/find'),
   arrayReduce: ref('Array.prototype.reduce()', MDN, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce'),
   textContent: ref('Node: textContent property', MDN, 'https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent'),
+  promiseRace: ref('Promise.race()', MDN, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/race', ACCESSED_V3),
+  abortController: ref('AbortController', MDN, 'https://developer.mozilla.org/en-US/docs/Web/API/AbortController', ACCESSED_V3),
+  abortTimeout: ref('AbortSignal: timeout() static method', MDN, 'https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static', ACCESSED_V3),
+  forEach: ref('Array.prototype.forEach()', MDN, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/forEach', ACCESSED_V3),
+  expressTutorialRoutes: ref('Express Tutorial Part 4: Routes and controllers', MDN, 'https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Server-side/Express_Nodejs/routes', ACCESSED_V3),
+  customHooks: ref('Reusing Logic with Custom Hooks', 'React', 'https://react.dev/learn/reusing-logic-with-custom-hooks', ACCESSED_V3),
+  cors: ref('Cross-Origin Resource Sharing (CORS)', MDN, 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS', ACCESSED_V3),
+  viteServer: ref('Server Options (server.proxy)', 'Vite', 'https://vite.dev/config/server-options', ACCESSED_V3),
+  usingFetch: ref('Using the Fetch API', MDN, 'https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch', ACCESSED_V3),
 };
 
 const KEYS = ['a', 'b', 'c', 'd'];
@@ -803,7 +814,7 @@ function UserName({ userId }) {
   },
 ];
 
-// --- new: Fondasi JavaScript (modul contoh) ---------------------------------
+// --- new: Fondasi JavaScript -----------------------------------------------
 
 const newcomer = [
   {
@@ -1200,7 +1211,7 @@ console.log([].reduce((sum, n) => sum + n, 0)); // 0: array kosong mengembalikan
   },
 ];
 
-// --- intermediate: Arsitektur aplikasi MERN (modul contoh) -------------------
+// --- intermediate: Arsitektur aplikasi MERN -------------------------------
 
 const intermediate = [
   {
@@ -1282,7 +1293,174 @@ console.log(delayWithJitter(3, 100)); // angka antara 200 dan 400`),
     ],
   },
   {
-    order: 2, title: 'Menyusun middleware Express', topic: 'express', bloom_level: 'apply', estimated_minutes: 25,
+    order: 2, title: 'Batas waktu dan pembatalan (Promise.race, AbortController)', topic: 'async', bloom_level: 'apply', estimated_minutes: 25,
+    references: [SRC.promiseRace, SRC.abortController, SRC.abortTimeout],
+    body: [
+      lead('Request yang tidak pernah dijawab lebih merepotkan daripada request yang gagal. Retry tidak pernah dimulai, indikator loading tidak pernah berhenti, dan pengguna hanya menunggu. Modul ini memberi batas waktu pada operasi asinkron, lalu membatalkannya ketika hasilnya tidak lagi dibutuhkan.'),
+      text('Promise.race menerima array Promise dan selesai mengikuti Promise yang paling dulu selesai, baik resolve maupun reject. Batas waktu bisa dibuat dengan "membalapkan" operasi dengan timer yang reject setelah sekian milidetik. Kalau operasinya lebih lambat, timer menang dan hasilnya reject dengan error timeout.'),
+      code('withTimeout dengan Promise.race', `function withTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(\`timeout setelah \${ms} ms\`)), ms);
+  });
+  // finally menghapus timer, supaya proses tidak menunggu timer yang sudah tidak berguna
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+const slow = new Promise((resolve) => setTimeout(() => resolve('data'), 300));
+withTimeout(slow, 100).catch((err) => console.log(err.message)); // timeout setelah 100 ms
+withTimeout(slow, 500).then((value) => console.log(value));      // data`),
+      callout('Promise.race tidak membatalkan apa pun. Setelah timer menang, operasi yang lambat tetap berjalan sampai selesai dan tetap memakai koneksi serta memori; hasilnya hanya diabaikan. Untuk benar-benar menghentikan request, operasinya harus menerima sinyal pembatalan.', 'warn'),
+      text('Sinyal itu adalah AbortSignal. AbortController membuat signal yang bisa dibatalkan manual dengan controller.abort(), dan alasannya berupa error bernama AbortError. AbortSignal.timeout(ms) membuat signal yang batal sendiri setelah ms milidetik, dengan error bernama TimeoutError. fetch menerima signal lewat opsi { signal } dan reject dengan error tersebut. Membedakan nama keduanya penting: timeout layak dicoba lagi, sedangkan pembatalan yang disengaja, misalnya karena pengguna pindah halaman, bukan kegagalan.'),
+      code('Operasi yang menghormati signal', `function delay(ms, { signal } = {}) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const timer = setTimeout(resolve, ms, 'selesai');
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer); // operasinya benar-benar dihentikan, bukan hanya diabaikan
+      reject(signal.reason);
+    }, { once: true });
+  });
+}
+
+// Batal sendiri setelah 100 ms
+delay(300, { signal: AbortSignal.timeout(100) })
+  .catch((err) => console.log(err.name)); // TimeoutError
+
+// Dibatalkan manual, misalnya karena pengguna pindah halaman
+const controller = new AbortController();
+delay(300, { signal: controller.signal })
+  .catch((err) => console.log(err.name)); // AbortError
+controller.abort();`),
+    ],
+    quiz: [
+      item(
+        "Dengan const wait = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));\n\nApa hasil await Promise.race([wait(300, 'a'), wait(100, 'b')])?",
+        [
+          "'a', karena Promise.race mengutamakan urutan di dalam array",
+          "'b', yaitu hasil Promise yang paling dulu selesai",
+          "['b', 'a'], karena hasilnya disusun menurut waktu selesai",
+          'Error, karena kedua Promise selesai pada waktu berbeda',
+        ],
+        'b',
+        "Promise.race mengikuti Promise yang paling dulu selesai, bukan urutan array. 'b' selesai setelah 100 ms, jadi hasilnya 'b'. Array hasil adalah perilaku Promise.all.",
+      ),
+      item(
+        'withTimeout(slow, 100) reject setelah 100 ms, padahal slow butuh 300 ms. Apa yang terjadi pada operasi slow?',
+        [
+          'Dibatalkan otomatis oleh Promise.race begitu timer menang',
+          'Ikut reject dengan error timeout yang sama',
+          'Dihentikan oleh clearTimeout di dalam finally',
+          'Tetap berjalan sampai selesai; hasilnya hanya diabaikan',
+        ],
+        'd',
+        'Promise.race hanya memilih hasil yang dipakai dan tidak bisa menghentikan Promise lain. clearTimeout di finally menghapus timer batas waktu, bukan operasi slow. Untuk menghentikannya, operasi itu harus menerima AbortSignal.',
+      ),
+      item(
+        'fetch(url, { signal: AbortSignal.timeout(2000) }) dikirim, dan server tidak menjawab dalam 2 detik. Apa nilai err.name di .catch?',
+        ["'TimeoutError'", "'AbortError'", "'TypeError'", "'NetworkError'"],
+        'a',
+        "Signal dari AbortSignal.timeout batal dengan alasan bernama TimeoutError, dan fetch reject dengan alasan itu. AbortError adalah nama untuk pembatalan manual lewat controller.abort().",
+      ),
+      item(
+        'Komponen dilepas dari layar saat fetch masih berjalan, dan cleanup memanggil controller.abort(). Bagaimana .catch sebaiknya memperlakukan AbortError ini?',
+        [
+          "Menampilkan pesan 'Gagal memuat data', karena request tidak selesai dengan benar",
+          'Mengulang request dengan exponential backoff sampai berhasil, karena kegagalannya sementara',
+          'Mengabaikannya, karena pembatalan itu disengaja dan hasilnya memang tidak dibutuhkan',
+        ],
+        'c',
+        'AbortError di sini muncul karena kode kamu sendiri yang membatalkan. Menampilkan pesan error atau mengulang request justru mengerjakan sesuatu untuk komponen yang sudah tidak ada.',
+      ),
+    ],
+  },
+  {
+    order: 3, title: 'Mendiagnosis bug asinkron: await yang hilang dan race condition', topic: 'async', bloom_level: 'analyze', estimated_minutes: 25,
+    references: [SRC.forEach, SRC.asyncFn, SRC.promises],
+    body: [
+      lead('Bug asinkron jarang melempar error. Kodenya berjalan, tetapi totalnya nol, urutannya acak, atau satu pembaruan hilang. Modul ini melatih membaca kode seperti itu: menelusuri kapan setiap baris benar-benar berjalan, lalu menunjuk baris yang salah.'),
+      text('Pola pertama adalah await yang tidak ditunggu siapa pun. forEach memanggil callback untuk setiap elemen tetapi mengabaikan nilai baliknya. Kalau callback-nya async, Promise yang dikembalikan dibuang, sehingga kode setelah forEach berjalan sebelum satu pun await di dalamnya selesai. Reject dari callback itu juga tidak ditangani siapa pun.'),
+      code('Gejala: total selalu 0', `const prices = { pen: 5000, book: 20000 };
+const priceOf = (id) => new Promise((resolve) => setTimeout(() => resolve(prices[id]), 50));
+
+async function totalBroken(ids) {
+  let total = 0;
+  ids.forEach(async (id) => {
+    total += await priceOf(id); // berjalan 50 ms kemudian, setelah return di bawah
+  });
+  return total;
+}
+
+async function totalFixed(ids) {
+  const values = await Promise.all(ids.map(priceOf));
+  return values.reduce((sum, n) => sum + n, 0);
+}
+
+totalBroken(['pen', 'book']).then((t) => console.log('broken:', t)); // broken: 0
+totalFixed(['pen', 'book']).then((t) => console.log('fixed:', t));   // fixed: 25000`),
+      text('Pola kedua adalah race condition pada urutan baca, ubah, tulis. Dua operasi yang berjalan bersamaan membaca nilai yang sama, lalu masing-masing menulis hasil hitungannya sendiri. Tulisan yang terakhir menimpa yang pertama, dan satu pembaruan hilang tanpa pesan error.'),
+      code('Gejala: saldo kehilangan satu setoran', `const db = { saldo: 100 };
+const read = () => new Promise((r) => setTimeout(() => r(db.saldo), 10));
+const write = (v) => new Promise((r) => setTimeout(() => { db.saldo = v; r(); }, 10));
+
+async function setor(jumlah) {
+  const saldo = await read();   // kedua pemanggilan membaca 100
+  await write(saldo + jumlah);  // lalu masing-masing menulis berdasarkan nilai lama
+}
+
+Promise.all([setor(50), setor(30)]).then(() => console.log(db.saldo)); // 130, bukan 180`),
+      callout('Race condition tidak muncul kalau setor dipanggil satu per satu, sehingga sering lolos dari pengujian manual. Menambah await tidak memperbaikinya. Perbaikannya adalah pembaruan atomik di tempat data disimpan, misalnya operator $inc di MongoDB, sehingga database yang menghitung, bukan aplikasi.', 'warn'),
+      text('Saat membaca kode asinkron, ajukan tiga pertanyaan. Pertama, di mana setiap await dan setiap callback berjalan? Kedua, siapa yang menunggu Promise ini? Kalau tidak ada, misalnya karena forEach, fungsi async yang dipanggil tanpa await, atau handler tanpa .catch, di situlah hasil atau error hilang. Ketiga, untuk data yang dipakai bersama, apakah nilai yang dibaca masih sama ketika ditulis kembali?'),
+    ],
+    quiz: [
+      item(
+        "Apa masalah kode berikut?\n\nasync function saveAll(items) {\n  items.forEach(async (item) => {\n    await save(item);\n  });\n  console.log('semua tersimpan');\n}",
+        [
+          'forEach tidak menerima fungsi async, sehingga kode ini SyntaxError',
+          'save dijalankan satu per satu sehingga lambat, tetapi pesan tercetak tepat setelah item terakhir selesai disimpan',
+          'Pesan tercetak sebelum save selesai, dan reject dari save tidak ditangani siapa pun',
+          'Hanya item terakhir yang tersimpan karena callback saling menimpa',
+        ],
+        'c',
+        'forEach membuang Promise dari callback async, jadi saveAll tidak menunggu apa pun dan langsung mencetak pesan. Kalau save reject, Promise yang dibuang itu menjadi unhandled rejection. Kodenya tidak salah sintaks, dan semua item tetap dikirim ke save.',
+      ),
+      item(
+        'Mana perbaikan yang menjamin pesan tercetak setelah semua save selesai, dengan save tetap berjalan paralel?',
+        [
+          'await Promise.all(items.map((item) => save(item)))',
+          'await items.forEach(async (item) => save(item))',
+          'items.map(async (item) => save(item)), tanpa Promise.all',
+          "Menambahkan await sleep(1000) sebelum console.log('semua tersimpan')",
+        ],
+        'a',
+        'map mengumpulkan Promise dari setiap save, dan Promise.all menunggu semuanya. forEach mengembalikan undefined, sehingga await di depannya tidak menunggu apa pun. map tanpa Promise.all hanya menghasilkan array Promise. Jeda tetap tidak menjamin save sudah selesai.',
+      ),
+      item(
+        'Pada contoh setor, kenapa saldo akhir 130, bukan 180?',
+        [
+          'write kedua gagal, sehingga setoran 50 dibatalkan',
+          'Promise.all menjalankan setor(30) dua kali',
+          'await read() tidak menunggu, sehingga saldo yang dibaca bernilai undefined',
+          'Kedua pemanggilan membaca 100 sebelum ada yang menulis, lalu tulisan terakhir (100 + 30) menimpa 150',
+        ],
+        'd',
+        'Kedua setor membaca saldo selagi masih 100. setor(50) menulis 150, lalu setor(30) menulis 130 berdasarkan nilai lama yang sama. Tidak ada operasi yang gagal; satu pembaruan hanya tertimpa.',
+      ),
+      item(
+        'Handler Express membaca user, lalu menjalankan await User.updateOne({ _id }, { $set: { points: user.points + 10 } }). Dua request untuk user yang sama datang bersamaan. Perbaikan mana yang paling tepat?',
+        [
+          'Menambahkan await sekali lagi di depan User.updateOne',
+          'Memakai pembaruan atomik { $inc: { points: 10 } }, sehingga database yang menambahkan nilainya',
+          'Membungkus seluruh handler dengan try/catch',
+          'Mengirim respons sebelum updateOne, supaya request kedua tidak sempat membaca nilai points yang sama dari database',
+        ],
+        'b',
+        'Ini pola baca, ubah, tulis yang sama dengan contoh setor. $inc membuat MongoDB menambahkan nilai pada dokumen secara atomik, jadi tidak ada nilai lama yang menimpa. await tambahan dan try/catch tidak mengubah urutan baca dan tulis.',
+      ),
+    ],
+  },
+  {
+    order: 4, title: 'Menyusun middleware Express', topic: 'express', bloom_level: 'apply', estimated_minutes: 25,
     references: [SRC.expressMiddleware, SRC.expressApp, SRC.express5],
     body: [
       lead('Di Express, setiap request melewati rangkaian middleware sesuai urutan pendaftarannya. Setiap middleware boleh membaca atau mengubah req dan res, mengakhiri request dengan mengirim respons, atau menyerahkannya ke middleware berikutnya dengan next().'),
@@ -1369,6 +1547,294 @@ app.listen(3000);`),
         ],
         'c',
         "Router dipasang di path '/admin', jadi middleware di dalamnya hanya berjalan untuk request yang path-nya diawali /admin. /public ditangani di app tanpa melewati router admin.",
+      ),
+    ],
+  },
+  {
+    order: 5, title: 'Memisahkan lapisan: router, controller, dan service', topic: 'express', bloom_level: 'analyze', estimated_minutes: 25,
+    references: [SRC.expressRouting, SRC.expressTutorialRoutes, SRC.expressErrors],
+    body: [
+      lead('Handler yang sekaligus membaca request, memvalidasi, menghitung, menyimpan ke database, dan membentuk respons memang berjalan, tetapi sulit diuji dan sulit diubah. Modul ini memecah handler seperti itu menjadi tiga lapisan dengan tanggung jawab yang jelas, lalu melatih kamu menentukan di lapisan mana sebuah baris kode seharusnya berada.'),
+      text('Router memetakan method dan path ke controller, biasanya dengan express.Router(). Controller menerjemahkan HTTP: membaca req, memanggil service, lalu memilih status code dan bentuk respons. Service berisi aturan bisnis dan akses data, dan tidak tahu apa pun tentang req atau res. Karena itu service bisa diuji dengan memanggil fungsinya langsung, tanpa menyalakan server.'),
+      code('Sebelum: satu handler mengerjakan semuanya', `app.post('/orders', async (req, res) => {
+  const { productId, qty } = req.body;
+  if (!Number.isInteger(qty) || qty < 1) return res.status(400).json({ error: 'qty tidak valid' });
+  const product = await db.products.findOne({ id: productId });
+  if (!product) return res.status(404).json({ error: 'produk tidak ditemukan' });
+  if (product.stock < qty) return res.status(409).json({ error: 'stok tidak cukup' });
+  const total = product.price * qty;
+  await db.orders.insertOne({ productId, qty, total });
+  res.status(201).json({ total });
+});`),
+      code('Sesudah: service yang tidak mengenal req dan res', `class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// services/orders.js: menerima data biasa, melempar error, mengembalikan hasil
+function createOrderService(db) {
+  return {
+    async placeOrder({ productId, qty }) {
+      if (!Number.isInteger(qty) || qty < 1) throw new HttpError(400, 'qty tidak valid');
+      const product = await db.findProduct(productId);
+      if (!product) throw new HttpError(404, 'produk tidak ditemukan');
+      if (product.stock < qty) throw new HttpError(409, 'stok tidak cukup');
+      const total = product.price * qty;
+      await db.saveOrder({ productId, qty, total });
+      return { total };
+    },
+  };
+}
+
+// Diuji langsung: tanpa server dan tanpa database sungguhan
+const fakeDb = {
+  findProduct: async (id) => (id === 'pen' ? { price: 5000, stock: 3 } : null),
+  saveOrder: async () => {},
+};
+const orders = createOrderService(fakeDb);
+orders.placeOrder({ productId: 'pen', qty: 2 }).then((r) => console.log(r));         // { total: 10000 }
+orders.placeOrder({ productId: 'pen', qty: 9 }).catch((e) => console.log(e.status)); // 409`),
+      code('Controller dan router', `const express = require('express');
+
+// controllers/orders.js: menerjemahkan HTTP menjadi panggilan service
+const makeOrderController = (orders) => ({
+  async create(req, res) {
+    const result = await orders.placeOrder(req.body);
+    res.status(201).json(result);
+  },
+});
+
+// routes/orders.js: hanya memetakan path ke controller
+function orderRouter(controller) {
+  const router = express.Router();
+  // Express 5: reject dari handler async diteruskan ke middleware error secara otomatis
+  router.post('/', controller.create);
+  return router;
+}
+
+// app.js
+// app.use(express.json());
+// app.use('/orders', orderRouter(makeOrderController(createOrderService(db))));
+// app.use(errorHandler); // membaca err.status, seperti di modul middleware`),
+      callout('Tanda lapisan yang bocor: service yang menerima req atau memanggil res.status, atau controller yang menulis query database sendiri. Begitu service menyentuh res, ia tidak bisa dipanggil dari tempat lain, misalnya skrip seed atau test, tanpa server HTTP.', 'warn'),
+      text('HttpError yang membawa angka status adalah kompromi yang umum: service tetap tidak menyentuh res, tetapi ia tahu kegagalan itu akan menjadi 409. Alternatif yang lebih bersih adalah error domain seperti OutOfStockError, yang dipetakan ke 409 oleh middleware error. Pembagian validasi juga perlu diputuskan. Pemeriksaan bentuk input, seperti tipe dan field wajib, bisa dilakukan di middleware validasi sebelum controller. Aturan bisnis seperti stok yang cukup tetap di service, karena harus berlaku dari mana pun pesanan dibuat.'),
+    ],
+    quiz: [
+      item(
+        'Baris if (product.stock < qty) throw ... paling tepat berada di lapisan mana?',
+        [
+          'Router, karena router adalah lapisan pertama yang menerima request dan bisa langsung menolak pesanan',
+          'Middleware error, karena kondisi ini berujung pada error',
+          'Komponen React, supaya pengguna langsung melihat pesannya',
+          'Service, karena ini aturan bisnis yang harus berlaku dari mana pun pesanan dibuat',
+        ],
+        'd',
+        'Stok yang cukup adalah aturan bisnis, bukan urusan HTTP. Di service, aturan itu berlaku untuk controller, skrip, maupun test. Router hanya memetakan path, middleware error hanya membentuk respons, dan pemeriksaan di klien bisa dilewati.',
+      ),
+      item(
+        'Kenapa service sebaiknya tidak menerima req dan res?',
+        [
+          'Express melarang objek req diteruskan ke fungsi di luar handler, sehingga service tidak bisa membacanya',
+          'Agar service bisa dipanggil dan diuji tanpa server HTTP, misalnya dari test atau skrip seed',
+          'Agar setiap request diproses lebih cepat oleh Express',
+          'Karena req dan res hanya tersedia di Express 4',
+        ],
+        'b',
+        'Service yang hanya menerima data biasa bisa dipanggil dari mana saja, termasuk test yang memanggil fungsinya langsung dengan database palsu. Express tidak melarang meneruskan req, dan pemisahan ini tidak membuat request lebih cepat.',
+      ),
+      item(
+        'Mana yang merupakan tanda lapisan yang bocor?',
+        [
+          'Service memanggil res.status(404).json(...) ketika produk tidak ditemukan',
+          'Controller memanggil service, lalu memilih status 201 dan mengirim hasilnya sebagai JSON',
+          "Router mendaftarkan router.post('/', controller.create)",
+          'Middleware error membaca err.status untuk memilih status code',
+        ],
+        'a',
+        'Service yang memanggil res terikat pada HTTP dan tidak bisa dipakai tanpa request. Tiga pilihan lain adalah tanggung jawab normal lapisan masing-masing.',
+      ),
+      item(
+        'Di Express 5, controller.create yang async dipasang tanpa asyncHandler, lalu service melempar HttpError(409). Apa yang terjadi?',
+        [
+          'Request menggantung karena reject dari controller tidak ditangani',
+          'Express membalas 500 karena properti status pada error diabaikan',
+          'Reject diteruskan ke middleware error, yang membalas 409 dari err.status',
+          'Proses server berhenti karena unhandled rejection',
+        ],
+        'c',
+        'Express 5 meneruskan reject dari handler async ke next secara otomatis, sehingga middleware error menerima HttpError dan membaca status 409. Request menggantung dan unhandled rejection adalah perilaku Express 4 tanpa pembungkus.',
+      ),
+    ],
+  },
+  {
+    order: 6, title: 'Custom hook untuk data server', topic: 'react', bloom_level: 'apply', estimated_minutes: 25,
+    references: [SRC.customHooks, SRC.useEffect, SRC.reactEffects],
+    body: [
+      lead('Setiap komponen yang mengambil data dari server menulis ulang hal yang sama: state data, loading, dan error, ditambah cleanup untuk membatalkan request lama. Custom hook mengumpulkan logika itu di satu fungsi, sehingga komponen cukup menyatakan data apa yang dibutuhkannya.'),
+      text('Custom hook adalah fungsi biasa yang namanya diawali use dan di dalamnya memanggil hook lain. Ia berbagi logika, bukan state. Dua komponen yang sama-sama memanggil useFetch masing-masing mendapat state sendiri dan mengirim request sendiri. Aturan hook tetap berlaku: panggil di level atas komponen, tidak di dalam if, loop, atau fungsi lain.'),
+      code('useFetch', `import { useEffect, useState } from 'react';
+
+export function useFetch(url) {
+  const [state, setState] = useState({ data: null, loading: true, error: null });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setState({ data: null, loading: true, error: null });
+
+    fetch(url, { signal: controller.signal })
+      .then((res) => {
+        if (!res.ok) throw new Error(\`HTTP \${res.status}\`);
+        return res.json();
+      })
+      .then((data) => setState({ data, loading: false, error: null }))
+      .catch((err) => {
+        // Abort berasal dari cleanup di bawah: hasil request lama memang tidak dibutuhkan
+        if (err.name === 'AbortError') return;
+        setState({ data: null, loading: false, error: err.message });
+      });
+
+    return () => controller.abort();
+  }, [url]);
+
+  return state;
+}`),
+      code('Komponen yang memakainya', `function ProductList({ category }) {
+  const { data, loading, error } = useFetch(\`/api/products?category=\${category}\`);
+
+  if (loading) return <p>Memuat…</p>;
+  if (error) return <p role="alert">Gagal memuat: {error}</p>;
+  return (
+    <ul>
+      {data.map((p) => <li key={p.id}>{p.name}</li>)}
+    </ul>
+  );
+}`),
+      callout('React membandingkan dependency dengan Object.is. Kalau hook menerima objek opsi, misalnya useFetch(url, { headers }), dan objek itu masuk dependency array, objek baru yang dibuat di setiap render membuat efek berjalan lagi setelah setiap render, sehingga fetch terulang tanpa henti. Terima nilai primitif seperti url, atau stabilkan objeknya dengan useMemo.', 'warn'),
+      text('Hook seperti ini cukup untuk satu halaman. Begitu kebutuhannya bertambah, misalnya cache supaya kembali ke halaman tidak memuat ulang, atau dua komponen yang meminta data sama hanya mengirim satu request, hook buatan sendiri cepat membesar. Dokumentasi React menyarankan memakai mekanisme data fetching dari framework atau library cache sisi klien untuk kebutuhan itu.'),
+    ],
+    quiz: [
+      item(
+        "Komponen A dan B sama-sama memanggil useFetch('/api/items'). Pernyataan mana yang benar?",
+        [
+          'Masing-masing punya state data, loading, dan error sendiri, dan masing-masing mengirim request sendiri',
+          'Keduanya berbagi satu state karena memanggil hook yang sama, sehingga request hanya dikirim sekali dan hasilnya dipakai bersama',
+          'Komponen B menunggu sampai request milik A selesai',
+          'React melempar error karena hook yang sama dipakai di dua komponen',
+        ],
+        'a',
+        'Custom hook berbagi logika, bukan state. Setiap pemanggilan menjalankan useState dan useEffect miliknya sendiri, jadi A dan B masing-masing mengirim request. Berbagi hasil membutuhkan cache, misalnya dari library data fetching.',
+      ),
+      item(
+        'Mana yang melanggar aturan hook?',
+        [
+          'Memanggil useFetch di baris pertama badan komponen',
+          'Memanggil useState dan useEffect di dalam useFetch',
+          'if (show) { const result = useFetch(url); }',
+          'Memberi nama hook useFetch',
+        ],
+        'c',
+        'Hook harus dipanggil di level atas komponen atau custom hook, dengan urutan yang sama di setiap render. Di dalam if, hook hanya dipanggil pada sebagian render. Memanggil hook lain di dalam custom hook justru yang membuatnya disebut hook.',
+      ),
+      item(
+        'useFetch(url, { headers: { a: 1 } }) menaruh objek opsi itu di dependency array [url, options]. Apa akibatnya?',
+        [
+          'Efek hanya berjalan sekali, karena isi objek opsi tidak pernah berubah',
+          'Objek baru dibuat di setiap render, sehingga efek dan fetch berjalan lagi setelah setiap render',
+          'React membandingkan isi objek satu per satu, lalu melewatkan efek',
+        ],
+        'b',
+        'React membandingkan dependency dengan Object.is, yaitu berdasarkan referensi. Literal objek di setiap render adalah objek baru, jadi dependency dianggap berubah, efek berjalan, setState memicu render, dan siklusnya berulang.',
+      ),
+      item(
+        'Kenapa useFetch mengabaikan error dengan nama AbortError?',
+        [
+          'AbortError tidak pernah terjadi pada fetch',
+          'AbortError berarti server membalas dengan status 500, dan kegagalan seperti itu sudah ditangani oleh middleware error di Express',
+          'Agar loading tetap bernilai true sampai halaman dimuat ulang',
+          'Abort terjadi karena cleanup, yaitu saat url berganti atau komponen dilepas, sehingga hasilnya memang tidak dibutuhkan',
+        ],
+        'd',
+        'Cleanup memanggil controller.abort(), dan fetch reject dengan AbortError. Pada saat itu efek baru sudah berjalan atau komponen sudah hilang, jadi menyimpan error ke state hanya akan menampilkan pesan gagal yang keliru. Status HTTP seperti 500 tidak pernah menjadi AbortError.',
+      ),
+    ],
+  },
+  {
+    order: 7, title: 'Menelusuri request dari React sampai Express (proxy, CORS, cookie)', topic: 'react', bloom_level: 'analyze', estimated_minutes: 30,
+    references: [SRC.cors, SRC.viteServer, SRC.usingFetch],
+    body: [
+      lead('Ketika tombol di React tidak memunculkan data, kesalahannya bisa berada di komponen, di perjalanan request di browser, di server Express, atau di respons yang kembali. Modul ini menyusun urutan pemeriksaan, supaya kamu menunjuk lapisan yang salah berdasarkan bukti, bukan tebakan.'),
+      text('Saat development, React yang dilayani Vite di http://localhost:5173 dan Express di http://localhost:4000 adalah dua origin berbeda. Origin terdiri dari skema, host, dan port, jadi port yang berbeda saja sudah membuatnya lintas origin. Ada dua cara menghubungkannya. Cara pertama, proxy Vite: browser hanya bicara dengan 5173, dan Vite meneruskan path tertentu ke Express, sehingga browser tidak melihat request lintas origin. Cara kedua, CORS: browser memanggil 4000 langsung, dan Express mengizinkan origin 5173 lewat header respons.'),
+      code('Proxy Vite', `// vite.config.js
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  server: {
+    proxy: {
+      // GET /api/questions di 5173 diteruskan ke http://localhost:4000/questions
+      '/api': {
+        target: 'http://localhost:4000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\\/api/, ''),
+      },
+    },
+  },
+});`),
+      text('CORS ditegakkan oleh browser, bukan oleh server. Untuk request sederhana, server tetap menerima dan memproses request; browser hanya menolak memberikan responsnya ke JavaScript kalau header Access-Control-Allow-Origin tidak cocok. Request dengan Content-Type: application/json didahului preflight OPTIONS, dan kalau preflight ditolak, request utamanya tidak pernah dikirim. Cookie lintas origin butuh dua sisi: fetch dengan credentials: \'include\', dan server membalas Access-Control-Allow-Credentials: true dengan origin yang disebut persis, bukan *.'),
+      code('CORS dengan cookie', `// Express
+const cors = require('cors');
+app.use(cors({ origin: 'http://localhost:5173', credentials: true })); // sebelum semua rute
+
+// React
+const res = await fetch('http://localhost:4000/auth/me', { credentials: 'include' });`),
+      callout('Error CORS di console bisa menutupi masalah lain. Respons yang dikirim dari jalur yang tidak melewati middleware cors, misalnya karena cors dipasang setelah rute atau karena gateway di depan server membalas 502, tidak membawa header CORS, dan browser melaporkannya sebagai error CORS. Periksa tab Network: kalau status respons terlihat, server memang menjawab.', 'warn'),
+      text('Urutan pemeriksaannya: (1) Di tab Network, apakah request terkirim dengan URL dan method yang benar? Kalau tidak ada request sama sekali, masalahnya di komponen, misalnya efek tidak berjalan atau handler tidak terpasang. (2) Kalau statusnya 4xx atau 5xx, baca body error-nya: 401 biasanya berarti cookie atau token tidak ikut terkirim, dan 404 sering berasal dari prefix /api yang tidak di-rewrite. (3) Kalau statusnya 200 tetapi layar kosong, bandingkan bentuk body dengan field yang dibaca komponen. (4) Baru periksa CORS kalau console memang menyebutnya dan request-nya lintas origin.'),
+    ],
+    quiz: [
+      item(
+        "Halaman React di http://localhost:5173 memanggil fetch('http://localhost:4000/questions'). Kenapa ini request lintas origin?",
+        [
+          'Karena path /questions berbeda dari path halaman yang sedang dibuka',
+          'Karena port-nya berbeda, dan origin terdiri dari skema, host, dan port',
+          'Karena browser selalu menganggap localhost sebagai origin lain',
+          'Karena request GET ke server lain selalu membutuhkan CORS',
+        ],
+        'b',
+        'Dua URL satu origin hanya kalau skema, host, dan port-nya sama. Host-nya sama-sama localhost, tetapi port 5173 dan 4000 berbeda. Path tidak termasuk origin.',
+      ),
+      item(
+        "Login berhasil dan server memasang cookie. Express memakai cors({ origin: 'http://localhost:5173', credentials: true }), tetapi fetch('http://localhost:4000/auth/me') dari React selalu dibalas 401. Penyebab paling mungkin?",
+        [
+          "Server harus memakai origin: '*', karena origin yang disebut persis menolak request yang membawa cookie",
+          'Cookie hanya ikut terkirim pada request dengan method POST',
+          'Status 401 berarti browser menolak request karena CORS',
+          "fetch dipanggil tanpa credentials: 'include', sehingga browser tidak mengirim cookie",
+        ],
+        'd',
+        "Untuk request lintas origin, fetch tidak mengirim cookie kecuali diberi credentials: 'include'. Server sudah benar; origin '*' justru tidak boleh dipakai bersama credentials. 401 adalah jawaban server, bukan penolakan CORS oleh browser.",
+      ),
+      item(
+        'Tab Network menunjukkan GET /api/products dengan status 200 dan body { "items": [ ... ] }, tetapi daftar di layar kosong tanpa error. Apa yang diperiksa lebih dulu?',
+        [
+          'Konfigurasi CORS di Express, karena browser mungkin memblokir respons sebelum komponen sempat membaca isinya',
+          'Proxy Vite, karena request mungkin tidak sampai ke server',
+          'Kode komponen yang membaca respons, misalnya membaca data.products padahal array-nya ada di data.items',
+          'Query database di service, karena hasilnya mungkin kosong',
+        ],
+        'c',
+        'Status 200 dengan body berisi item membuktikan proxy, server, dan database sudah bekerja, dan respons yang terlihat berarti tidak diblokir. Kesalahannya terjadi setelah respons tiba, yaitu di cara komponen membaca datanya.',
+      ),
+      item(
+        'Saat development semuanya berjalan. Setelah build dan di-deploy sebagai file statis, setiap request ke /api dibalas 404. Penyebab paling mungkin?',
+        [
+          'Proxy di vite.config.js hanya berjalan di server Vite, bukan di hosting statis hasil build',
+          'Proses build menghapus semua pemanggilan fetch dari kode',
+          'Express 5 tidak bisa dijalankan dalam mode production',
+          'Browser memblokir path yang diawali /api pada halaman production, kecuali server mengirim header CORS',
+        ],
+        'a',
+        'server.proxy adalah fitur server development Vite (dan vite preview). Hasil build hanyalah file statis, jadi di production perlu reverse proxy yang meneruskan /api, atau React memanggil URL API langsung dengan CORS.',
       ),
     ],
   },

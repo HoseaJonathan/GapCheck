@@ -3,7 +3,7 @@ import { LEVELS, pathAccess } from '../learning.js';
 import LearningPath from '../models/LearningPath.js';
 import Module from '../models/Module.js';
 import User from '../models/User.js';
-import { isAdminUser } from './admin.js';
+import { effectiveLevel, isAdminUser } from './admin.js';
 import { OUTLINE } from './modules.js';
 import { moduleStatuses } from './progression.js';
 
@@ -23,10 +23,11 @@ async function requireUser(userId) {
  * Access to a path (spec A5b): the learner's own level is `current`, levels
  * below it are `review` (open, so a past level can be revisited), levels above
  * are `locked`. A learner with no level yet has every path locked.
- * The admin (dev/demo only) reaches every path; only their own reads `current`.
+ * The admin (dev/demo only) reaches every path; only the effective one (the
+ * simulated level when the simulator is on) reads `current`.
  */
 function accessFor(user, level) {
-  if (isAdminUser(user)) return user.level === level ? 'current' : 'review';
+  if (isAdminUser(user)) return effectiveLevel(user) === level ? 'current' : 'review';
   return pathAccess(user.level, level);
 }
 
