@@ -2,27 +2,23 @@ import { Link, useParams } from 'react-router-dom';
 import { api, useApi } from '../api.js';
 import { Bar, Loading } from '../components/Bits.jsx';
 import References from '../components/References.jsx';
+import { useI18n } from '../i18n/index.jsx';
 import { LEVEL_LABEL } from './ModuleLanding.jsx';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
-// Bloom levels (revised taxonomy) as the verbs the Indonesian copy uses, so the
-// cognitive level reads as a word rather than as a badge in another language.
-const BLOOM_ID = {
-  remember: 'Mengingat', understand: 'Memahami', apply: 'Menerapkan',
-  analyze: 'Menganalisis', evaluate: 'Mengevaluasi', create: 'Mencipta',
-};
-
 /** Lesson status as a word. A coloured pill per row would out-shout the titles. */
 function ModuleState({ module: m }) {
-  if (m.locked) return <span className="state state--locked">Terkunci</span>;
-  if (m.state === 'completed') return <span className="state state--done">Selesai</span>;
-  if (m.state === 'in_progress') return <span className="state state--progress">Dikerjakan</span>;
-  return <span className="state state--open">Belum mulai</span>;
+  const { t } = useI18n();
+  if (m.locked) return <span className="state state--locked">{t('state.locked')}</span>;
+  if (m.state === 'completed') return <span className="state state--done">{t('state.done')}</span>;
+  if (m.state === 'in_progress') return <span className="state state--progress">{t('state.progress')}</span>;
+  return <span className="state state--open">{t('state.open')}</span>;
 }
 
 /** One step of the path: its lessons, and how many of them are done. */
 function StepCard({ step: s, index }) {
+  const { t } = useI18n();
   const done = s.modules.filter((m) => m.state === 'completed').length;
   const allDone = s.modules.length > 0 && done === s.modules.length;
 
@@ -30,7 +26,7 @@ function StepCard({ step: s, index }) {
     <section className={`step-card${allDone ? ' is-done' : ''}`}>
       <div className="step-card__head">
         <div>
-          <div className="step-card__eyebrow">Langkah {pad2(index + 1)}</div>
+          <div className="step-card__eyebrow">{t('path.step')} {pad2(index + 1)}</div>
           <h3 className="step-card__title">{s.title}</h3>
         </div>
         <div className="step-card__count">{done}/{s.modules.length}</div>
@@ -38,7 +34,7 @@ function StepCard({ step: s, index }) {
       </div>
 
       <div className="step-card__modules">
-        {s.modules.length === 0 && <p className="step-card__empty">Belum ada modul di langkah ini.</p>}
+        {s.modules.length === 0 && <p className="step-card__empty">{t('path.stepEmpty')}</p>}
         {s.modules.map((m) => {
           const inner = (
             <>
@@ -49,8 +45,8 @@ function StepCard({ step: s, index }) {
               {/* Separators are drawn by CSS on each item after the first, so a
                   wrapped line never leaves a dot dangling behind it. */}
               <div className="step-module__meta">
-                <span>{BLOOM_ID[m.bloom_level] ?? m.bloom_level}</span>
-                <span>{m.estimated_minutes} menit</span>
+                <span>{t(`bloom.${m.bloom_level}`)}</span>
+                <span>{t('path.minutes', { n: m.estimated_minutes })}</span>
                 <ModuleState module={m} />
               </div>
             </>
@@ -63,8 +59,8 @@ function StepCard({ step: s, index }) {
 
       <div className="step-card__foot">
         <div className="path-progress__row" style={{ marginBottom: 'var(--space-2)' }}>
-          <span className="path-progress__label">Progres langkah</span>
-          <span className="path-progress__value">{done} dari {s.modules.length}</span>
+          <span className="path-progress__label">{t('path.stepProgress')}</span>
+          <span className="path-progress__value">{t('path.ofCount', { done, total: s.modules.length })}</span>
         </div>
         <Bar value={s.modules.length ? (done / s.modules.length) * 100 : 0} />
       </div>
@@ -74,6 +70,7 @@ function StepCard({ step: s, index }) {
 
 /** /paths/:level: what the path covers, shown before its first module. */
 export default function PathOverview() {
+  const { t } = useI18n();
   const { level } = useParams();
   const { data, loading, error } = useApi(() => api.path(level), [level]);
   if (loading) return <Loading />;
@@ -81,12 +78,12 @@ export default function PathOverview() {
     const locked = error.status === 403;
     return (
       <div className="page">
-        <Link to="/modules" className="crumb">← Semua jalur</Link>
-        <h1>{locked ? 'Jalur ini belum terbuka' : 'Jalur tidak ditemukan'}</h1>
+        <Link to="/modules" className="crumb">{t('path.all')}</Link>
+        <h1>{locked ? t('path.lockedTitle') : t('path.notFound')}</h1>
         <p style={{ marginTop: 'var(--space-4)' }}>
           {locked
-            ? 'Jalur yang terbuka mengikuti level hasil asesmen kamu. Level di bawahmu selalu bisa dibuka kembali.'
-            : 'Alamat jalur ini tidak ada.'}
+            ? t('path.lockedText')
+            : t('path.notFoundText')}
         </p>
       </div>
     );
@@ -99,10 +96,10 @@ export default function PathOverview() {
 
   return (
     <div className="page">
-      <Link to="/modules" className="crumb">← Semua jalur</Link>
+      <Link to="/modules" className="crumb">{t('path.all')}</Link>
 
       <section className="path-hero">
-        <div className="eyebrow">Jalur {pad2(p.order)} · {LEVEL_LABEL[p.level]}</div>
+        <div className="eyebrow">{t('path.label')} {pad2(p.order)} · {LEVEL_LABEL[p.level]}</div>
         <h1 className="path-hero__title">{p.title}</h1>
         <p className="path-hero__lead">{p.overview || p.description}</p>
 
@@ -110,36 +107,36 @@ export default function PathOverview() {
           {next ? (
             <>
               <Link className="btn btn--lg" to={`/modules/${next._id}`}>
-                {next.started ? 'Lanjutkan' : 'Mulai'} modul {pad2(next.order)}
+                {next.started ? t('path.continue', { n: pad2(next.order) }) : t('path.begin', { n: pad2(next.order) })}
               </Link>
               <span className="path-hero__next">{next.title}</span>
             </>
           ) : (
-            <span className="callout callout--green">Semua modul di jalur ini sudah selesai.</span>
+            <span className="callout callout--green">{t('path.allDone')}</span>
           )}
         </div>
 
         <div className="path-progress">
           <div className="path-progress__row">
-            <span className="path-progress__label">Progres jalur</span>
-            <span className="path-progress__value">{done} dari {p.module_count} modul · {percent}%</span>
+            <span className="path-progress__label">{t('path.progress')}</span>
+            <span className="path-progress__value">{t('path.progressValue', { done, total: p.module_count, pct: percent })}</span>
           </div>
           <Bar value={percent} />
         </div>
 
         <div className="statline">
           <div className="statline__item">
-            <div className="statline__k">Modul</div>
+            <div className="statline__k">{t('path.statModules')}</div>
             <div className="statline__v">{p.module_count}</div>
           </div>
           <div className="statline__item">
-            <div className="statline__k">Estimasi waktu</div>
-            <div className="statline__v">{p.estimated_minutes}<small>menit</small></div>
+            <div className="statline__k">{t('path.statTime')}</div>
+            <div className="statline__v">{p.estimated_minutes}<small>{t('path.minUnit')}</small></div>
           </div>
           <div className="statline__item">
-            <div className="statline__k">Tingkat kognitif</div>
+            <div className="statline__k">{t('path.statCognitive')}</div>
             <div className="statline__v" style={{ fontSize: 'var(--text-lg)' }}>
-              {p.bloom_from ? `${BLOOM_ID[p.bloom_from]} → ${BLOOM_ID[p.bloom_to]}` : '—'}
+              {p.bloom_from ? `${t(`bloom.${p.bloom_from}`)} → ${t(`bloom.${p.bloom_to}`)}` : '—'}
             </div>
           </div>
         </div>
@@ -147,7 +144,7 @@ export default function PathOverview() {
 
       {p.outcomes.length > 0 && (
         <section className="section" style={{ marginTop: 'var(--space-7)' }}>
-          <h2 className="section-title">Setelah jalur ini kamu bisa</h2>
+          <h2 className="section-title">{t('path.outcomes')}</h2>
           <ul className="outcomes">
             {p.outcomes.map((o) => <li key={o}>{o}</li>)}
           </ul>
@@ -155,7 +152,7 @@ export default function PathOverview() {
       )}
 
       <section className="section">
-        <h2 className="section-title" style={{ marginBottom: 'var(--space-4)' }}>Langkah dan modul</h2>
+        <h2 className="section-title" style={{ marginBottom: 'var(--space-4)' }}>{t('path.stepsTitle')}</h2>
         <div className="steps">
           {p.steps.map((s, i) => <StepCard key={s.topic ?? 'extra'} step={s} index={i} />)}
         </div>

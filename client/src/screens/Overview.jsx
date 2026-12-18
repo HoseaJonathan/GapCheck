@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, pathMessage, useApi } from '../api.js';
 import { Bar, LineChart, Loading, Metric, ScoreTrack } from '../components/Bits.jsx';
+import { useI18n } from '../i18n/index.jsx';
 
 /*
  * Overview = the old Overview plus the old Progress screen, read as one loop:
  * diagnostic -> skill gaps -> recommended module -> progress -> reassessment.
  *
  * Two endpoints, loaded together: /overview carries the learning activity, path,
- * puzzle and retake; /progress carries the statistics, history, topic and Bloom
- * breakdowns and recent submissions. Every number and threshold shown here comes
+ * puzzle and retake; /progress carries the statistics, history, topic
+ * breakdown and recent submissions. (The Bloom breakdown is still sent but no longer shown.) Every number and threshold shown here comes
  * from one of them; the client only formats.
  *
  * Layout: editorial sections with cards only where grouping helps — the puzzle
@@ -17,11 +18,6 @@ import { Bar, LineChart, Loading, Metric, ScoreTrack } from '../components/Bits.
  * analysis panels. The learning path and submissions stay as ruled rows.
  */
 
-// Bloom levels as the verbs the Indonesian copy uses, matching PathOverview.
-const BLOOM_ID = {
-  remember: 'Mengingat', understand: 'Memahami', apply: 'Menerapkan',
-  analyze: 'Menganalisis', evaluate: 'Mengevaluasi', create: 'Mencipta',
-};
 const LEVEL_LABEL = { new: 'New', beginner: 'Beginner', intermediate: 'Intermediate' };
 const NEXT_LEVEL = { new: 'beginner', beginner: 'intermediate' };
 const RECENT_INITIAL = 3;
@@ -42,8 +38,9 @@ function Head({ n, title, aside }) {
 }
 
 export default function Overview() {
+  const { t } = useI18n();
   const { data, loading, error } = useApi(() => Promise.all([api.overview(), api.progress()]), []);
-  if (error) return <div className="page"><p>Gagal memuat ringkasan. Muat ulang halaman untuk mencoba lagi.</p></div>;
+  if (error) return <div className="page"><p>{t('ov.loadError')}</p></div>;
   if (loading || !data) return <Loading />;
 
   const [ov, pr] = data;
@@ -79,6 +76,7 @@ export default function Overview() {
  * Score, classification, history, topics, submissions and retake stay real.
  */
 function SimulationBar({ ov, pr }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const actual = pr.assessed_level ?? ov.actual_level;
   async function stop() {
@@ -88,48 +86,44 @@ function SimulationBar({ ov, pr }) {
   }
   return (
     <div className="sim-bar" role="status">
-      <span className="label label--green">SIMULASI: {LEVEL_LABEL[ov.simulated_level].toUpperCase()}</span>
+      <span className="label label--green">{t('ov.sim.label', { level: LEVEL_LABEL[ov.simulated_level].toUpperCase() })}</span>
       <span className="sim-bar__text">
-        Jalur, rekomendasi dan kunci dipratinjau. Skor dan riwayat tetap asli
+        {t('ov.sim.text')}
         {actual ? <> ({LEVEL_LABEL[actual]})</> : ''}.
       </span>
-      <button type="button" className="btn--link label" onClick={stop} disabled={busy}>AKHIRI SIMULASI</button>
+      <button type="button" className="btn--link label" onClick={stop} disabled={busy}>{t('ov.sim.end')}</button>
     </div>
   );
 }
 
 /* ---- empty state: nothing measured yet, so nothing is charted ---- */
 
-const LOOP = [
-  ['Diagnostik', 'Soal Easy, Medium, Hard menentukan skor dan level awal.'],
-  ['Celah terdeteksi', 'Akurasi per topik dan Bloom menunjukkan bagian yang lemah.'],
-  ['Belajar', 'Jalur dimulai dari topik terlemah yang sudah terbuka.'],
-  ['Asesmen ulang', 'Checkpoint mengukur apakah celahnya sudah tertutup.'],
-];
+const LOOP = ['diagnostic', 'gaps', 'learn', 'retake'];
 
 function FirstDiagnostic({ ov }) {
+  const { t } = useI18n();
   const { retake } = ov;
   return (
     <section className="dash-section">
-      <div className="label label--green">BELUM ADA DIAGNOSTIK</div>
+      <div className="label label--green">{t('ov.first.label')}</div>
       <h1 style={{ marginTop: 'var(--space-2)' }}>{ov.headline}</h1>
       <p style={{ marginTop: 'var(--space-3)' }}>
-        Skor, level, akurasi topik dan submission muncul setelah diagnostik pertama selesai.
+        {t('ov.first.text')}
       </p>
       <ol className="loop">
-        {LOOP.map(([title, text], i) => (
-          <li key={title}>
+        {LOOP.map((key, i) => (
+          <li key={key}>
             <span className="label">{String(i + 1).padStart(2, '0')}</span>
-            <div className="loop__title">{title}</div>
-            <div className="loop__text">{text}</div>
+            <div className="loop__title">{t(`ov.loop.${key}.title`)}</div>
+            <div className="loop__text">{t(`ov.loop.${key}.text`)}</div>
           </li>
         ))}
       </ol>
       {retake?.allowed ? (
-        <Link className="btn btn--lg" to="/assessment">Mulai Diagnostik</Link>
+        <Link className="btn btn--lg" to="/assessment">{t('ov.startDiagnostic')}</Link>
       ) : (
         <>
-          <button className="btn btn--lg" disabled>Mulai Diagnostik</button>
+          <button className="btn btn--lg" disabled>{t('ov.startDiagnostic')}</button>
           {retake?.reason && <p className="muted" style={{ marginTop: 'var(--space-2)' }}>{retake.reason}</p>}
         </>
       )}
@@ -144,15 +138,16 @@ function FirstDiagnostic({ ov }) {
  * and points_to_next_level all belong to it, and the simulator never moves it.
  */
 function Summary({ ov, pr }) {
+  const { t } = useI18n();
   const assessed = pr.assessed_level;
   const next = NEXT_LEVEL[assessed];
   const latest = pr.latest_session;
   return (
     <div className="dash-summary">
       <div className="dash-summary__top">
-        <span className="label">01 · LEVEL DIAGNOSTIK</span>
+        <span className="label">{t('ov.summary.label')}</span>
         {pr.simulated_level && (
-          <span className="badge badge--green">SIMULASI: {LEVEL_LABEL[pr.simulated_level].toUpperCase()}</span>
+          <span className="badge badge--green">{t('ov.sim.label', { level: LEVEL_LABEL[pr.simulated_level].toUpperCase() })}</span>
         )}
       </div>
 
@@ -162,7 +157,7 @@ function Summary({ ov, pr }) {
       </div>
       <p className="dash-level__lead">
         {ov.headline}
-        {next && <span className="mono faint nowrap"> · ambang {pr.band[next]}%</span>}
+        {next && <span className="mono faint nowrap"> · {t('ov.summary.threshold', { n: pr.band[next] })}</span>}
       </p>
 
       <ScoreTrack score={pr.weighted_score} band={pr.band} />
@@ -170,14 +165,14 @@ function Summary({ ov, pr }) {
       <div className="dash-summary__meta">
         <span className="label">
           {latest.label} · {day(latest.taken_at)}
-          {latest.answered_count !== null && <> · {latest.answered_count}/{latest.question_count} DIJAWAB</>}
+          {latest.answered_count !== null && <> · {t('ov.summary.answered', { a: latest.answered_count, q: latest.question_count })}</>}
         </span>
         <Retake retake={ov.retake} />
       </div>
 
       {latest.answered_count === 0 && (
         <div className="callout" style={{ marginTop: 'var(--space-4)', marginBottom: 0 }}>
-          Tidak ada jawaban terkirim di sesi ini, jadi <span className="mono">0%</span> belum mengukur kemampuanmu.
+          {t('ov.summary.noAnswers', { zero: '0%' })}
         </div>
       )}
     </div>
@@ -185,16 +180,16 @@ function Summary({ ov, pr }) {
 }
 
 function Retake({ retake }) {
+  const { t } = useI18n();
   if (!retake) return null;
-  const label = retake.kind === 'diagnostic' ? 'Mulai diagnostik' : 'Asesmen ulang';
+  const label = retake.kind === 'diagnostic' ? t('ov.startDiagnosticLower') : t('ov.retake');
   if (retake.allowed) return <Link className="btn btn--ghost btn--sm" to="/assessment">{label} →</Link>;
-  return <span className="dash-retake-note" title={retake.reason ?? undefined}>{retake.reason ?? `${label} belum terbuka`}</span>;
+  return <span className="dash-retake-note" title={retake.reason ?? undefined}>{retake.reason ?? t('ov.notOpen', { label })}</span>;
 }
 
 /* ---- hero card: daily puzzle ---- */
 
-const WEEKDAY = ['S', 'S', 'R', 'K', 'J', 'S', 'M']; // Senin .. Minggu
-const WEEKDAY_FULL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const WEEK_IDX = [0, 1, 2, 3, 4, 5, 6]; // Monday .. Sunday
 
 /*
  * week_strip is the last seven days, oldest first, ending on the puzzle's date
@@ -202,39 +197,42 @@ const WEEKDAY_FULL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Min
  * Monday to Sunday that holds that date: days up to it read from the strip, days
  * after it are upcoming. Nothing beyond the strip is assumed.
  */
-function weekDays(puzzle) {
+function weekDays(puzzle, t) {
   const today = (new Date(`${puzzle.date}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday = 0
-  return WEEKDAY.map((letter, i) => {
-    if (i > today) return { letter, name: WEEKDAY_FULL[i], state: 'upcoming' };
+  return WEEK_IDX.map((i) => {
+    const letter = t(`week.letter.${i}`);
+    const name = t(`week.day.${i}`);
+    if (i > today) return { letter, name, state: 'upcoming' };
     const done = puzzle.week_strip[puzzle.week_strip.length - 1 - (today - i)];
-    return { letter, name: WEEKDAY_FULL[i], state: i === today ? (done ? 'today-done' : 'today') : done ? 'done' : 'missed' };
+    return { letter, name, state: i === today ? (done ? 'today-done' : 'today') : done ? 'done' : 'missed' };
   });
 }
-const DAY_STATE = { done: 'selesai', missed: 'terlewat', today: 'hari ini, belum', 'today-done': 'hari ini, selesai', upcoming: 'belum tiba' };
 
 function Puzzle({ puzzle }) {
-  const days = weekDays(puzzle);
+  const { t } = useI18n();
+  const days = weekDays(puzzle, t);
+  const dayState = (d) => t(`week.state.${d.state}`);
   return (
-    <aside className="puzzle-card" aria-label="Daily puzzle">
+    <aside className="puzzle-card" aria-label={t('ov.puzzle.title')}>
       <div className="puzzle-card__top">
-        <span className="label">DAILY PUZZLE</span>
-        <span className="label puzzle-card__bonus">+{puzzle.bonus_points} BONUS</span>
+        <span className="label">{t('ov.puzzle.title').toUpperCase()}</span>
+        <span className="label puzzle-card__bonus">{t('ov.puzzle.bonus', { n: puzzle.bonus_points })}</span>
       </div>
       <div className="puzzle-card__topic">{puzzle.topic}</div>
       <div className="puzzle-card__streak mono">
-        <span className="puzzle-card__streak-n">{puzzle.streak_days}</span> hari streak
-        {puzzle.solved && <span className="label puzzle-card__done"> · SELESAI HARI INI</span>}
+        <span className="puzzle-card__streak-n">{puzzle.streak_days}</span> {t('ov.puzzle.streakDays')}
+        {puzzle.solved && <span className="label puzzle-card__done"> · {t('ov.puzzle.doneToday')}</span>}
       </div>
-      <ol className="week week--labelled" aria-label={`Minggu ini, sampai ${puzzle.date}`}>
+      <ol className="week week--labelled" aria-label={t('ov.puzzle.weekAria', { date: puzzle.date })}>
         {days.map((d) => (
-          <li key={d.name} className={`week__cell is-${d.state}`} title={`${d.name}: ${DAY_STATE[d.state]}`}>
+          <li key={d.name} className={`week__cell is-${d.state}`} title={`${d.name}: ${dayState(d)}`}>
             <span className="week__day" aria-hidden="true" />
             <span className="week__letter mono" aria-hidden="true">{d.letter}</span>
-            <span className="sr-only">{d.name}: {DAY_STATE[d.state]}</span>
+            <span className="sr-only">{d.name}: {dayState(d)}</span>
           </li>
         ))}
       </ol>
-      <Link className="btn puzzle-card__btn" to="/puzzle">{puzzle.solved ? 'Lihat Puzzle' : 'Kerjakan Puzzle'}</Link>
+      <Link className="btn puzzle-card__btn" to="/puzzle">{puzzle.solved ? t('ov.puzzle.view') : t('ov.puzzle.solve')}</Link>
     </aside>
   );
 }
@@ -242,16 +240,17 @@ function Puzzle({ puzzle }) {
 /* ---- 02 learning activity ---- */
 
 function Activity({ ov, pr }) {
+  const { t, tcText } = useI18n();
   const weakest = pr.topic_accuracy.filter((t) => t.status !== 'unanswered').at(-1)?.topic;
   const next = ov.next_up?.module;
   return (
     <section className="dash-section">
-      <Head n="02" title="Aktivitas belajar" />
+      <Head n="02" title={t('ov.activity.title')} />
       <div className="dash-grid-2">
         <div className="panel">
           <div className="panel__head">
-            <span className="label">MODUL BERIKUTNYA</span>
-            {ov.simulated_level && <span className="badge badge--green">PRATINJAU {LEVEL_LABEL[ov.simulated_level].toUpperCase()}</span>}
+            <span className="label">{t('ov.activity.next')}</span>
+            {ov.simulated_level && <span className="badge badge--green">{t('ov.activity.preview', { level: LEVEL_LABEL[ov.simulated_level].toUpperCase() })}</span>}
           </div>
           {next ? (
             <>
@@ -259,24 +258,23 @@ function Activity({ ov, pr }) {
               <p className="panel__text">{ov.next_up.reason}</p>
               <div className="dash-meta">
                 {next.topic && <span className={`badge${next.topic === weakest ? ' badge--amber' : ''}`}>{next.topic}</span>}
-                <span className="badge">BLOOM: {(BLOOM_ID[next.bloom_level] ?? next.bloom_level).toUpperCase()}</span>
-                <span className="badge">{next.estimated_minutes} MENIT</span>
+                <span className="badge">{t('ov.activity.minutes', { n: next.estimated_minutes })}</span>
               </div>
-              <Link className="btn" to={`/modules/${next._id}`}>Buka modul</Link>
+              <Link className="btn" to={`/modules/${next._id}`}>{t('ov.activity.open')}</Link>
             </>
           ) : (
             // Has a level but nothing to open: sending them back to the diagnostic would loop.
-            <p className="panel__text">{pathMessage(ov)}</p>
+            <p className="panel__text">{tcText(pathMessage(ov))}</p>
           )}
         </div>
 
         <div className="panel">
           <div className="panel__head">
-            <span className="label">SEDANG DIKERJAKAN</span>
+            <span className="label">{t('ov.activity.inProgress')}</span>
             <span className="mono faint" style={{ fontSize: 'var(--text-sm)' }}>{ov.in_progress.length}</span>
           </div>
           {ov.in_progress.length === 0 ? (
-            <p className="muted panel__text">Belum ada modul yang sedang dikerjakan.</p>
+            <p className="muted panel__text">{t('ov.activity.none')}</p>
           ) : (
             <div className="stack" style={{ gap: 'var(--space-3)' }}>
               {ov.in_progress.map((m) => (
@@ -312,34 +310,35 @@ function Stat({ label, children, caption, badge }) {
 }
 
 function Statistics({ pr }) {
+  const { t } = useI18n();
   const previous = pr.sessions.at(-2);
   const next = NEXT_LEVEL[pr.assessed_level];
   return (
     <section className="dash-section">
-      <Head n="03" title="Statistik belajar" />
+      <Head n="03" title={t('ov.stats.title')} />
       <div className="stats">
-        <Stat label="WEIGHTED SCORE"
-          caption={pr.delta_since_previous === null ? 'Satu sesi dinilai' : (
+        <Stat label={t('ov.stats.weighted')}
+          caption={pr.delta_since_previous === null ? t('ov.stats.oneSession') : (
             <span className="mono">
-              <span className={tone(pr.delta_since_previous)}>{signed(pr.delta_since_previous)}</span> sejak {previous.label}
+              <span className={tone(pr.delta_since_previous)}>{signed(pr.delta_since_previous)}</span> {t('ov.stats.since', { label: previous.label })}
               {pr.sessions.length > 2 && (
-                <><br /><span className={tone(pr.delta_since_first)}>{signed(pr.delta_since_first)}</span> sejak {pr.sessions[0].label}</>
+                <><br /><span className={tone(pr.delta_since_first)}>{signed(pr.delta_since_first)}</span> {t('ov.stats.since', { label: pr.sessions[0].label })}</>
               )}
             </span>
           )}>
           <Metric value={pr.weighted_score} unit="%" />
         </Stat>
-        <Stat label="CURRENT LEVEL"
-          badge={pr.simulated_level && <span className="badge badge--green">SIM: {LEVEL_LABEL[pr.simulated_level].toUpperCase()}</span>}
-          caption={next ? `${pr.points_to_next_level} poin ke ${LEVEL_LABEL[next]}` : 'Level tertinggi'}>
+        <Stat label={t('ov.stats.level')}
+          badge={pr.simulated_level && <span className="badge badge--green">{t('ov.stats.sim', { level: LEVEL_LABEL[pr.simulated_level].toUpperCase() })}</span>}
+          caption={next ? t('ov.stats.toNext', { n: pr.points_to_next_level, level: LEVEL_LABEL[next] }) : t('ov.stats.top')}>
           <span className="metric">{LEVEL_LABEL[pr.assessed_level]}</span>
         </Stat>
-        <Stat label="MODULES COMPLETED"
-          caption={`Jalur ${LEVEL_LABEL[pr.effective_level]}${pr.simulated_level ? ' (simulasi)' : ''}${
-            pr.modules_completed_other ? ` · +${pr.modules_completed_other} jalur lain` : ''}`}>
+        <Stat label={t('ov.stats.modules')}
+          caption={`${t('ov.stats.path', { level: LEVEL_LABEL[pr.effective_level] })}${pr.simulated_level ? ` ${t('ov.stats.simSuffix')}` : ''}${
+            pr.modules_completed_other ? ` · ${t('ov.stats.otherPaths', { n: pr.modules_completed_other })}` : ''}`}>
           <Metric value={pr.modules_completed} unit={`/ ${pr.modules_total}`} />
         </Stat>
-        <Stat label="ACCEPTANCE RATE" caption="Submission Accepted">
+        <Stat label={t('ov.stats.acceptance')} caption={t('ov.stats.accepted')}>
           <Metric value={pct(pr.acceptance_rate)} unit="%" />
         </Stat>
       </div>
@@ -349,62 +348,62 @@ function Statistics({ pr }) {
 
 /* ---- 04 skill analysis ---- */
 
+/*
+ * Two panels side by side: accuracy by topic (the main read, so it gets the wider
+ * column) and the score history. They stack on narrow screens.
+ */
 function Analysis({ pr, retake }) {
+  const { t } = useI18n();
   const only = pr.sessions.length === 1 ? pr.sessions[0] : null;
   const olderBreakdown = pr.breakdown_session_id && String(pr.breakdown_session_id) !== String(pr.latest_session._id);
   const breakdownLabel = pr.sessions.find((s) => String(s._id) === String(pr.breakdown_session_id))?.label;
+  const hasTopics = pr.topic_accuracy.length > 0;
   return (
     <section className="dash-section">
-      <Head n="04" title="Analisis skill"
-            aside={olderBreakdown && breakdownLabel && <>Topik & Bloom dari {breakdownLabel}</>} />
+      <Head n="04" title={t('ov.analysis.title')}
+            aside={olderBreakdown && hasTopics && breakdownLabel && <>{t('ov.analysis.topicsFrom', { label: breakdownLabel })}</>} />
 
-      <div className="panel dash-history">
-        <div>
+      <div className={`dash-analysis${hasTopics ? '' : ' dash-analysis--solo'}`}>
+        {hasTopics && <Topics topics={pr.topic_accuracy} gap={pr.topic_gap_threshold} />}
+
+        <div className="panel dash-history">
           <div className="panel__head">
-            <span className="label">A · SKOR DARI WAKTU KE WAKTU</span>
+            <span className="label">{t('ov.analysis.scoreTitle')}</span>
             <span className="label">- - - INTERMEDIATE {pr.intermediate_threshold}</span>
           </div>
           {only ? (
             // One sitting has nothing to compare against; a one-point line would only look like a trend.
             <div className="dash-history__empty">
-              <div className="label">BUTUH SESI KEDUA</div>
+              <div className="label">{t('ov.analysis.needSecond')}</div>
               <p style={{ margin: 'var(--space-2) 0' }}>
-                Baru satu sesi: <span className="mono">{only.percentage}%</span> pada{' '}
-                <span className="mono">{day(only.taken_at)}</span>. Grafik muncul setelah sesi berikutnya.
+                {t('ov.analysis.oneSession', { score: `${only.percentage}%`, date: day(only.taken_at) })}
               </p>
               <p className="muted" style={{ fontSize: 'var(--text-sm)', margin: 0 }}>
                 {retake?.allowed
-                  ? <Link to="/assessment">Kerjakan asesmen ulang →</Link>
-                  : retake?.reason ?? 'Asesmen ulang belum terbuka.'}
+                  ? <Link to="/assessment">{t('ov.analysis.doRetake')}</Link>
+                  : retake?.reason ?? t('ov.analysis.retakeLocked')}
               </p>
             </div>
           ) : (
             <LineChart points={pr.sessions} threshold={pr.intermediate_threshold} />
           )}
+          <table className="data dash-sessions">
+            <thead><tr><th>{t('ov.analysis.session')}</th><th>{t('ov.analysis.date')}</th><th>{t('ov.analysis.score')}</th><th>Δ</th></tr></thead>
+            <tbody>
+              {pr.sessions.map((s) => (
+                <tr key={s._id}>
+                  <td>{s.label}</td>
+                  <td className="num faint">{day(s.taken_at)}</td>
+                  <td className="num">{s.percentage}</td>
+                  <td className={`num ${s.delta_from_previous === null ? 'faint' : tone(s.delta_from_previous)}`}>
+                    {s.delta_from_previous === null ? '—' : signed(s.delta_from_previous)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <table className="data dash-sessions">
-          <thead><tr><th>Sesi</th><th>Tanggal</th><th>Skor</th><th>Δ</th></tr></thead>
-          <tbody>
-            {pr.sessions.map((s) => (
-              <tr key={s._id}>
-                <td>{s.label}</td>
-                <td className="num faint">{day(s.taken_at)}</td>
-                <td className="num">{s.percentage}</td>
-                <td className={`num ${s.delta_from_previous === null ? 'faint' : tone(s.delta_from_previous)}`}>
-                  {s.delta_from_previous === null ? '—' : signed(s.delta_from_previous)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
-
-      {(pr.topic_accuracy.length > 0 || pr.bloom_levels.length > 0) && (
-        <div className="dash-grid-2 dash-breakdown" style={{ marginTop: 'var(--space-4)' }}>
-          {pr.topic_accuracy.length > 0 && <Topics topics={pr.topic_accuracy} gap={pr.topic_gap_threshold} />}
-          {pr.bloom_levels.length > 0 && <Bloom levels={pr.bloom_levels} simulated={pr.simulated_level} />}
-        </div>
-      )}
     </section>
   );
 }
@@ -415,6 +414,7 @@ function Analysis({ pr, retake }) {
  * instead of as an amber 0%. 'limited' keeps its figure but says it rests on one answer.
  */
 function Topics({ topics, gap }) {
+  const { t: tr } = useI18n();
   const answered = topics.filter((t) => t.status !== 'unanswered');
   const unanswered = topics.filter((t) => t.status === 'unanswered');
   const weakest = answered.at(-1);
@@ -422,11 +422,11 @@ function Topics({ topics, gap }) {
   return (
     <div className="panel">
       <div className="panel__head">
-        <span className="label">B · AKURASI PER TOPIK</span>
-        <span className="label">CELAH &lt; {pct(gap)}%</span>
+        <span className="label">{tr('ov.topics.title')}</span>
+        <span className="label">{tr('ov.topics.gap', { n: pct(gap) })}</span>
       </div>
       {answered.length === 0 && (
-        <p className="muted panel__text">Belum ada topik yang bisa dinilai: tidak ada soal yang dijawab.</p>
+        <p className="muted panel__text">{tr('ov.topics.empty')}</p>
       )}
       <div className="stack" style={{ gap: 'var(--space-3)' }}>
         {answered.map((t) => {
@@ -436,8 +436,8 @@ function Topics({ topics, gap }) {
               <div className="dash-topic">
                 <span className="mono dash-topic__name">
                   {t.topic}
-                  {t === weakest && isGap && <span className="badge badge--amber">TERLEMAH</span>}
-                  {t.status === 'limited' && <span className="badge">DATA TERBATAS</span>}
+                  {t === weakest && isGap && <span className="badge badge--amber">{tr('ov.topics.weakest')}</span>}
+                  {t.status === 'limited' && <span className="badge">{tr('ov.topics.limited')}</span>}
                 </span>
                 <span className="mono dash-topic__figure">
                   <span className="faint">{t.answered_count}/{t.question_count} · </span>
@@ -452,7 +452,7 @@ function Topics({ topics, gap }) {
           <div key={t.topic}>
             <div className="dash-topic">
               <span className="mono dash-topic__name locked">{t.topic}</span>
-              <span className="mono dash-topic__figure locked">0/{t.question_count} · belum dinilai</span>
+              <span className="mono dash-topic__figure locked">{tr('ov.topics.unmeasured', { q: t.question_count })}</span>
             </div>
             <Bar value={0} tone="locked" />
           </div>
@@ -461,57 +461,8 @@ function Topics({ topics, gap }) {
       {callout && (
         <div className="callout" style={{ marginTop: 'var(--space-4)', marginBottom: 0 }}>
           {callout.text}{' '}
-          <Link to={`/modules/${callout.module_id}`}>Buka modulnya →</Link>
+          <Link to={`/modules/${callout.module_id}`}>{tr('ov.topics.openModule')}</Link>
         </div>
-      )}
-    </div>
-  );
-}
-
-/** States come straight from the server fields: locked, question_count, answered_count, accuracy. */
-function bloomState(b) {
-  if (b.locked) return 'locked';
-  if (b.question_count === 0) return 'untested';
-  if (b.answered_count === 0) return 'unanswered';
-  return b.accuracy > 0 ? 'ok' : 'zero';
-}
-const BLOOM_NOTE = { locked: 'TERKUNCI', untested: 'TIDAK DIUJI', unanswered: 'TIDAK DIJAWAB' };
-
-function Bloom({ levels, simulated }) {
-  const lockHint = levels.find((b) => b.locked)?.unlock_hint;
-  return (
-    <div className="panel">
-      <div className="panel__head">
-        <span className="label">C · LEVEL KOGNITIF (BLOOM)</span>
-      </div>
-      <div className="bloom">
-        {levels.map((b) => {
-          const state = bloomState(b);
-          return (
-            <div key={b.level} className={`bloom__col is-${state}`}>
-              <span className="bloom__value mono">
-                {state === 'ok' || state === 'zero' ? `${pct(b.accuracy)}%` : '—'}
-              </span>
-              <div className="bloom__track">
-                {state === 'ok' && <div className="bloom__fill" style={{ height: `${Math.max(b.accuracy * 100, 3)}%` }} />}
-              </div>
-              <span className="bloom__name">{BLOOM_ID[b.level]}</span>
-              <span className="label bloom__en">{BLOOM_NOTE[state] ?? b.level}</span>
-            </div>
-          );
-        })}
-      </div>
-      <ul className="bloom-legend" aria-label="Keterangan">
-        <li><span className="bloom-key is-ok" />akurasi</li>
-        <li><span className="bloom-key is-zero" />0%</li>
-        <li><span className="bloom-key is-untested" />belum dinilai</li>
-        <li><span className="bloom-key is-locked" />terkunci</li>
-      </ul>
-      {(lockHint || simulated) && (
-        <p className="muted panel__note">
-          {lockHint && <>Mengevaluasi &amp; Mencipta: <span className="mono">{lockHint}</span>. </>}
-          {simulated && <>Kunci mengikuti simulasi {LEVEL_LABEL[simulated]}.</>}
-        </p>
       )}
     </div>
   );
@@ -520,12 +471,13 @@ function Bloom({ levels, simulated }) {
 /* ---- 05 learning path ---- */
 
 function LearningPath({ ov }) {
+  const { t } = useI18n();
   const total = ov.path_steps.reduce((a, s) => a + s.module_count, 0);
   const done = ov.path_steps.reduce((a, s) => a + s.completed_count, 0);
   return (
     <section className="dash-section">
-      <Head n="05" title={`Jalur belajar ${LEVEL_LABEL[ov.effective_level]}${ov.simulated_level ? ' · simulasi' : ''}`}
-            aside={<><span className="mono">{done}/{total} selesai</span> · <Link to={`/paths/${ov.effective_level}`}>Lihat semua modul →</Link></>} />
+      <Head n="05" title={`${t('ov.path.title', { level: LEVEL_LABEL[ov.effective_level] })}${ov.simulated_level ? ` · ${t('ov.path.sim')}` : ''}`}
+            aside={<><span className="mono">{t('ov.path.done', { done, total })}</span> · <Link to={`/paths/${ov.effective_level}`}>{t('ov.path.all')}</Link></>} />
       <div className="dash-steps">
         {ov.path_steps.map((s, i) => {
           const complete = s.module_count > 0 && s.completed_count === s.module_count;
@@ -539,9 +491,9 @@ function LearningPath({ ov }) {
               </div>
               <div className="dash-step__count">
                 <div className="dash-step__nums mono">
-                  <span className={complete ? 'green' : ''}>{s.completed_count}/{s.module_count} selesai</span>
-                  {open > 0 && <span className="faint">{open} terbuka</span>}
-                  {s.locked_count > 0 && <span className="locked">{s.locked_count} terkunci</span>}
+                  <span className={complete ? 'green' : ''}>{t('ov.path.done', { done: s.completed_count, total: s.module_count })}</span>
+                  {open > 0 && <span className="faint">{t('ov.path.open', { n: open })}</span>}
+                  {s.locked_count > 0 && <span className="locked">{t('ov.path.locked', { n: s.locked_count })}</span>}
                 </div>
                 {s.module_count > 0 && <Bar value={(s.completed_count / s.module_count) * 100} />}
               </div>
@@ -556,27 +508,28 @@ function LearningPath({ ov }) {
 /* ---- 06 recent submissions ---- */
 
 function RecentSubmissions({ rows }) {
+  const { t } = useI18n();
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, RECENT_INITIAL);
   return (
     <section className="dash-section">
-      <Head n="06" title="Submission terakhir"
+      <Head n="06" title={t('ov.recent.title')}
             aside={rows.length > 0 && <span className="mono">{shown.length} / {rows.length}</span>} />
       {rows.length === 0 ? (
-        <p className="muted">Belum ada submission.</p>
+        <p className="muted">{t('ov.recent.none')}</p>
       ) : (
       <div className="table-scroll">
         <table className="data">
           <thead>
             <tr>
-              <th>Question</th><th>Difficulty</th><th>Verdict</th>
-              <th>Runtime</th><th>Memory</th><th>Points</th><th>Submitted</th>
+              <th>{t('ov.recent.question')}</th><th>{t('ov.recent.difficulty')}</th><th>{t('ov.recent.verdict')}</th>
+              <th>{t('ov.recent.runtime')}</th><th>{t('ov.recent.memory')}</th><th>{t('ov.recent.points')}</th><th>{t('ov.recent.submitted')}</th>
             </tr>
           </thead>
           <tbody>
             {shown.map((s) => (
               <tr key={s._id}>
-                <td>{s.question_title ?? <span className="muted">Soal dihapus</span>}</td>
+                <td>{s.question_title ?? <span className="muted">{t('ov.recent.deleted')}</span>}</td>
                 <td className="num faint">{s.difficulty ?? '—'}</td>
                 <td className={`num ${s.verdict === 'Accepted' ? 'green' : 'amber'}`}>{s.verdict}</td>
                 <td className="num">{s.runtime_ms == null ? '—' : `${(s.runtime_ms / 1000).toFixed(2)} s`}</td>
@@ -591,7 +544,7 @@ function RecentSubmissions({ rows }) {
       )}
       {rows.length > RECENT_INITIAL && (
         <button className="btn btn--ghost btn--sm" style={{ marginTop: 'var(--space-3)' }} onClick={() => setAll(!all)}>
-          {all ? 'Tampilkan lebih sedikit' : `Tampilkan semua ${rows.length}`}
+          {all ? t('ov.recent.less') : t('ov.recent.all', { n: rows.length })}
         </button>
       )}
     </section>

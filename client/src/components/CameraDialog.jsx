@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal.jsx';
 import { squareJpeg } from '../profilePhoto.js';
+import { useI18n } from '../i18n/index.jsx';
 
-const CAMERA_ERROR = {
-  NotAllowedError: 'Akses kamera ditolak. Izinkan kamera untuk situs ini di pengaturan browser.',
-  NotFoundError: 'Tidak ada kamera yang terdeteksi.',
-  NotReadableError: 'Kamera sedang dipakai aplikasi lain.',
-};
 
 /** Asks for the camera, shows a mirrored preview, and hands back one square JPEG. */
 export default function CameraDialog({ open, onClose, onCapture }) {
+  const { t } = useI18n();
   const videoRef = useRef(null);
   const [error, setError] = useState('');
   const [shot, setShot] = useState(null);
@@ -22,7 +19,7 @@ export default function CameraDialog({ open, onClose, onCapture }) {
     setError(''); setShot(null); setReady(false);
 
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError('Browser ini tidak mendukung kamera.');
+      setError(t('cam.err.unsupported'));
       return undefined;
     }
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false })
@@ -31,7 +28,7 @@ export default function CameraDialog({ open, onClose, onCapture }) {
         stream = s;
         if (videoRef.current) videoRef.current.srcObject = s;
       })
-      .catch((err) => { if (!cancelled) setError(CAMERA_ERROR[err.name] ?? 'Kamera tidak bisa dibuka.'); });
+      .catch((err) => { if (!cancelled) setError(['NotAllowedError', 'NotFoundError', 'NotReadableError'].includes(err.name) ? t(`cam.err.${err.name}`) : t('cam.err.generic')); });
 
     // The camera light goes off as soon as the window closes.
     return () => { cancelled = true; stream?.getTracks().forEach((t) => t.stop()); };
@@ -44,25 +41,25 @@ export default function CameraDialog({ open, onClose, onCapture }) {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Ambil foto">
+    <Modal open={open} onClose={onClose} title={t('cam.title')}>
       {error ? (
         <p className="form-error">{error}</p>
       ) : (
         <div className="camera">
           <video ref={videoRef} className="camera__video" autoPlay playsInline muted
             onLoadedData={() => setReady(true)} hidden={!!shot} />
-          {shot && <img src={shot} alt="Hasil foto" className="camera__video" />}
+          {shot && <img src={shot} alt={t('cam.result')} className="camera__video" />}
         </div>
       )}
       <div className="modal__actions">
-        <button type="button" className="btn btn--ghost" onClick={onClose}>Batal</button>
+        <button type="button" className="btn btn--ghost" onClick={onClose}>{t('common.cancel')}</button>
         {!error && (shot ? (
           <>
-            <button type="button" className="btn btn--ghost" onClick={() => setShot(null)}>Ulangi</button>
-            <button type="button" className="btn" onClick={() => onCapture(shot)}>Gunakan foto</button>
+            <button type="button" className="btn btn--ghost" onClick={() => setShot(null)}>{t('cam.retake')}</button>
+            <button type="button" className="btn" onClick={() => onCapture(shot)}>{t('cam.usePhoto')}</button>
           </>
         ) : (
-          <button type="button" className="btn" onClick={capture} disabled={!ready}>Ambil</button>
+          <button type="button" className="btn" onClick={capture} disabled={!ready}>{t('cam.capture')}</button>
         ))}
       </div>
     </Modal>

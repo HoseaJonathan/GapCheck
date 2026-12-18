@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import GuestHeader from '../components/GuestHeader.jsx';
+import { useI18n } from '../i18n/index.jsx';
 
 const EMPTY = { username: '', email: '', password: '', confirm: '' };
 
@@ -9,25 +10,26 @@ const EMPTY = { username: '', email: '', password: '', confirm: '' };
  * Mirrors the server rules in routes/auth.js so most mistakes are caught before a request.
  * The server checks again: these messages are a convenience, not the enforcement.
  */
-function validate(f) {
+function validate(f, t) {
   const errors = {};
   const username = f.username.trim();
-  if (username.length < 3 || username.length > 30) errors.username = 'Username 3–30 karakter.';
-  else if (!/^[a-zA-Z0-9_.-]+$/.test(username)) errors.username = 'Username hanya boleh huruf, angka, titik, garis bawah, dan strip.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errors.email = 'Format email tidak valid.';
-  if (f.password.length < 8) errors.password = 'Password minimal 8 karakter.';
+  if (username.length < 3 || username.length > 30) errors.username = t('v.usernameLen');
+  else if (!/^[a-zA-Z0-9_.-]+$/.test(username)) errors.username = t('v.usernameChars');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errors.email = t('v.email');
+  if (f.password.length < 8) errors.password = t('v.passwordMin');
   // bcrypt reads only 72 bytes, so the server refuses anything longer.
-  else if (new TextEncoder().encode(f.password).length > 72) errors.password = 'Password maksimal 72 byte.';
-  if (f.confirm !== f.password) errors.confirm = 'Konfirmasi password tidak sama.';
+  else if (new TextEncoder().encode(f.password).length > 72) errors.password = t('v.passwordMax');
+  if (f.confirm !== f.password) errors.confirm = t('v.confirm');
   return errors;
 }
 
 const CONFLICT = {
-  email_taken: { email: 'Email ini sudah terdaftar. Masuk dengan email tersebut, atau pakai email lain.' },
-  username_taken: { username: 'Username ini sudah dipakai. Pilih yang lain.' },
+  email_taken: { email: 'v.emailTaken' },
+  username_taken: { username: 'v.usernameTaken' },
 };
 
 export default function Register() {
+  const { t, tcText } = useI18n();
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
@@ -39,7 +41,7 @@ export default function Register() {
   async function onSubmit(e) {
     e.preventDefault();
     setFormError(null);
-    const found = validate(form);
+    const found = validate(form, t);
     setErrors(found);
     if (Object.keys(found).length) return;
 
@@ -49,11 +51,11 @@ export default function Register() {
       await api.register(payload);
     } catch (err) {
       setSubmitting(false);
-      if (err.status === 409) return setErrors(CONFLICT[err.body?.reason] ?? {});
+      if (err.status === 409) return setErrors(Object.fromEntries(Object.entries(CONFLICT[err.body?.reason] ?? {}).map(([k, v]) => [k, t(v)])));
       if (err.status === 400 && err.body?.details) {
-        return setErrors(Object.fromEntries(err.body.details.map((d) => [d.path, d.message])));
+        return setErrors(Object.fromEntries(err.body.details.map((d) => [d.path, tcText(d.message)])));
       }
-      return setFormError('Server tidak merespons. Pastikan API berjalan di port 4000, lalu coba lagi.');
+      return setFormError(t('login.err.server'));
     }
     // Registering returns only user_id (as in the sequence diagram); signing in is a separate step.
     try {
@@ -80,27 +82,27 @@ export default function Register() {
       <main>
         <div className="page">
           <section className="section auth-page">
-            <div className="label label--ink">DAFTAR</div>
-            <h2 style={{ marginTop: 8 }}>Buat akun untuk menyimpan level dan progresmu</h2>
+            <div className="label label--ink">{t('reg.label')}</div>
+            <h2 style={{ marginTop: 8 }}>{t('reg.title')}</h2>
             <p style={{ marginTop: 8, fontSize: 'var(--text-sm)' }}>
-              Setelah mendaftar, kamu langsung masuk dan bisa memulai tes diagnostik.
+              {t('reg.sub')}
             </p>
 
             <form className="stack" onSubmit={onSubmit} noValidate>
-              {field('username', 'USERNAME', { autoComplete: 'username', placeholder: '3–30 karakter' })}
-              {field('email', 'EMAIL', { type: 'email', autoComplete: 'email', placeholder: 'nama@binus.ac.id' })}
-              {field('password', 'PASSWORD', { type: 'password', autoComplete: 'new-password', placeholder: 'Minimal 8 karakter' })}
-              {field('confirm', 'KONFIRMASI PASSWORD', { type: 'password', autoComplete: 'new-password' })}
+              {field('username', t('reg.username'), { autoComplete: 'username', placeholder: t('reg.usernamePh') })}
+              {field('email', t('auth.email'), { type: 'email', autoComplete: 'email', placeholder: 'nama@binus.ac.id' })}
+              {field('password', t('auth.password'), { type: 'password', autoComplete: 'new-password', placeholder: t('auth.passwordMin') })}
+              {field('confirm', t('reg.confirm'), { type: 'password', autoComplete: 'new-password' })}
 
               {formError && <div className="callout" role="alert">{formError}</div>}
 
               <button className="btn" type="submit" disabled={submitting}>
-                {submitting ? 'Membuat akun…' : 'Daftar'}
+                {submitting ? t('reg.creating') : t('reg.submit')}
               </button>
             </form>
 
             <p style={{ marginTop: 'var(--space-5)', fontSize: 'var(--text-sm)' }}>
-              Sudah punya akun? <Link to="/login">Masuk</Link>
+              {t('reg.haveAccount')} <Link to="/login">{t('reg.login')}</Link>
             </p>
           </section>
         </div>

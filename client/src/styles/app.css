@@ -48,6 +48,16 @@ p { margin: 0 0 var(--space-4); color: var(--ink-muted); max-width: 68ch; }
   font-family: var(--font-mono); font-size: var(--text-xs);
   border: 1px solid var(--rule-strong); border-radius: 4px; padding: 0 5px; margin-left: auto;
 }
+.lang-switch {
+  display: inline-flex; flex: none; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); overflow: hidden;
+}
+.lang-switch__opt {
+  font: inherit; font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.08em;
+  padding: 4px 8px; border: 0; background: transparent; color: var(--ink-muted); cursor: pointer;
+}
+.lang-switch__opt + .lang-switch__opt { border-left: 1px solid var(--rule-strong); }
+.lang-switch__opt:hover { color: var(--ink); }
+.lang-switch__opt.is-active { background: var(--green); color: #fff; }
 .chip {
   font-size: var(--text-sm); border: 1px solid var(--rule-strong); border-radius: 999px;
   padding: 3px 10px; color: var(--ink-muted); white-space: nowrap;
@@ -646,11 +656,11 @@ a.btn { display: inline-block; text-decoration: none; }
 .stat__caption { font-size: var(--text-sm); color: var(--ink-muted); margin-top: var(--space-2); line-height: 1.5; }
 
 /* ---- skill analysis ---- */
-.dash-history { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: var(--space-6); align-items: start; }
+.dash-analysis { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.dash-analysis--solo { grid-template-columns: minmax(0, 1fr); }
+.dash-history { display: flex; flex-direction: column; gap: var(--space-4); }
 .dash-sessions td, .dash-sessions th { padding-top: var(--space-2); padding-bottom: var(--space-2); white-space: nowrap; }
 .nowrap { white-space: nowrap; }
-/* Bloom needs the wider half: six columns of Indonesian verbs. */
-.dash-breakdown { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 .dash-history__empty { border-left: 2px solid var(--rule-strong); padding: var(--space-2) 0 var(--space-2) var(--space-4); }
 
 .dash-topic { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: 4px; font-size: var(--text-sm); }
@@ -658,31 +668,9 @@ a.btn { display: inline-block; text-decoration: none; }
 .dash-topic__figure { white-space: nowrap; }
 .panel .bar { height: 4px; }
 
-.bloom { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-2); }
-.bloom__col { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); text-align: center; min-width: 0; }
-.bloom__value { font-size: var(--text-sm); color: var(--ink); }
-.bloom__track { width: 100%; height: 88px; background: var(--locked-soft); position: relative; }
-.bloom__fill { position: absolute; left: 0; right: 0; bottom: 0; background: var(--green); }
-.bloom__name { font-size: 11px; color: var(--ink); margin-top: var(--space-1); overflow-wrap: anywhere; }
-.bloom__en { font-size: 10px; }
 /* Answered, no points: an amber baseline instead of a bar, so 0% reads as measured. */
-.bloom__col.is-zero .bloom__track { border-bottom: 3px solid var(--amber); }
-.bloom__col.is-zero .bloom__value { color: var(--amber); }
 /* Not asked or not answered: neutral grey, no figure. */
-.bloom__col.is-untested .bloom__value,
-.bloom__col.is-unanswered .bloom__value,
-.bloom__col.is-untested .bloom__name,
-.bloom__col.is-unanswered .bloom__name { color: var(--locked); }
-.bloom__col.is-locked .bloom__track { background: transparent; border: 1px dashed var(--locked); }
-.bloom__col.is-locked .bloom__value,
-.bloom__col.is-locked .bloom__name { color: var(--locked); }
 /* Legend replaces the old explanatory sentence. */
-.bloom-legend { list-style: none; padding: 0; margin: var(--space-4) 0 0; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); font-size: var(--text-xs); color: var(--ink-muted); }
-.bloom-legend li { display: inline-flex; align-items: center; gap: 6px; }
-.bloom-key { width: 12px; height: 12px; background: var(--locked-soft); display: inline-block; }
-.bloom-key.is-ok { background: var(--green); }
-.bloom-key.is-zero { border-bottom: 3px solid var(--amber); }
-.bloom-key.is-locked { background: transparent; border: 1px dashed var(--locked); }
 
 /* ---- learning path: ruled rows, not cards ---- */
 .dash-steps { border-bottom: 1px solid var(--rule); }
@@ -727,7 +715,7 @@ a.btn { display: inline-block; text-decoration: none; }
   .tile:nth-child(2) { border-right: 0; }
   .tile:nth-child(n+3) { border-top: 1px solid var(--rule); }
   .tile:nth-child(3) { padding-left: 0; }
-  .dash-history, .dash-breakdown { grid-template-columns: minmax(0, 1fr); }
+  .dash-analysis { grid-template-columns: minmax(0, 1fr); }
   .loop { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .loop li:nth-child(3) { padding-left: 0; border-left: 0; }
   .loop li:nth-child(n+3) { border-top: 1px solid var(--rule); }
@@ -759,9 +747,6 @@ a.btn { display: inline-block; text-decoration: none; }
   .dash-step { grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-2) var(--space-3); }
   .dash-step__count { grid-column: 2; }
   .dash-step__nums { justify-content: flex-start; }
-  /* Six verb columns stop fitting: two rows of three. */
-  .bloom { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--space-4); }
-  .bloom__name { font-size: var(--text-xs); }
   .band__inner { flex-direction: column; align-items: flex-start; }
 }
 
@@ -776,7 +761,6 @@ a.btn { display: inline-block; text-decoration: none; }
   .tiles, .loop { grid-template-columns: 1fr; }
   .stat { padding: var(--space-3) var(--space-4); }
   .stat__value .metric { font-size: 1.5rem; }
-  .bloom__track { height: 64px; }
   .tile, .tile:not(:first-child) { padding-left: 0; border-right: 0; }
   .tile + .tile, .loop li + li { border-top: 1px solid var(--rule); }
   .loop li + li { padding-left: 0; border-left: 0; }

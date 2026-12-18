@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n/index.jsx';
+
 export function Metric({ value, unit, delta }) {
   return (
     <div>
@@ -55,6 +57,7 @@ export function ScoreTrack({ score, band }) {
 
 /** Score over time, with the Intermediate 71 threshold as a dashed rule. */
 export function LineChart({ points, threshold = 71 }) {
+  const { t } = useI18n();
   const w = 620, h = 200, pad = 28;
   const max = 100;
   const x = (i) => pad + (i * (w - pad * 2)) / Math.max(points.length - 1, 1);
@@ -66,12 +69,12 @@ export function LineChart({ points, threshold = 71 }) {
 
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img"
-         aria-label={`Skor dari ${points[0]?.percentage}% ke ${points.at(-1)?.percentage}%`}>
+         aria-label={t('chart.aria', { from: points[0]?.percentage, to: points.at(-1)?.percentage })}>
       <line x1={pad} x2={w - pad} y1={y(threshold)} y2={y(threshold)}
             stroke="var(--rule-strong)" strokeDasharray="4 4" />
       <text x={w - pad} y={y(threshold) - 6} textAnchor="end"
             fontFamily="var(--font-mono)" fontSize="10" fill="var(--ink-faint)"
-            letterSpacing="0.12em">INTERMEDIATE 71</text>
+            letterSpacing="0.12em">INTERMEDIATE {threshold}</text>
       <path d={path} fill="none" stroke="var(--green)" strokeWidth="1.5" />
       {points.map((p, i) => (
         <g key={p._id}>
@@ -88,4 +91,7 @@ export function LineChart({ points, threshold = 71 }) {
   );
 }
 
-export function Loading() { return <div className="page label">LOADING…</div>; }
+export function Loading() {
+  const { t } = useI18n();
+  return <div className="page label">{t('common.loading')}</div>;
+}

@@ -5,6 +5,7 @@ import AvatarPickerDialog from '../components/AvatarPickerDialog.jsx';
 import CameraDialog from '../components/CameraDialog.jsx';
 import PasswordDialog from '../components/PasswordDialog.jsx';
 import { LEVEL_LABEL } from '../components/ProfileMenu.jsx';
+import { useI18n } from '../i18n/index.jsx';
 import { removePhoto, savePhoto, useProfilePhoto } from '../profilePhoto.js';
 // Kept for later: choosing a photo from the user's own files.
 // import { useRef } from 'react';
@@ -16,12 +17,12 @@ import { removePhoto, savePhoto, useProfilePhoto } from '../profilePhoto.js';
  * Profile fields are read-only: the API has no endpoint to update a profile yet.
  */
 const CATEGORIES = [
-  { id: 'akun', label: 'Akun', sections: [
-    { id: 'profil', label: 'Profil' },
-    { id: 'keamanan', label: 'Keamanan' },
+  { id: 'akun', label: 'set.cat.account', sections: [
+    { id: 'profil', label: 'set.sec.profile' },
+    { id: 'keamanan', label: 'set.sec.security' },
   ] },
-  { id: 'belajar', label: 'Belajar', sections: [
-    { id: 'level', label: 'Level & jalur' },
+  { id: 'belajar', label: 'set.cat.learning', sections: [
+    { id: 'level', label: 'set.sec.level' },
   ] },
 ];
 
@@ -40,6 +41,7 @@ function Field({ label, value, hint }) {
  * Choosing from files and from the camera are kept below for later but switched off.
  */
 function PhotoPicker({ user }) {
+  const { t } = useI18n();
   const photo = useProfilePhoto(user?._id);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -48,9 +50,9 @@ function PhotoPicker({ user }) {
   function store(src) {
     try {
       savePhoto(user._id, src);
-      setMessage('Foto profil disimpan di browser ini.');
+      setMessage(t('set.photoSaved'));
     } catch {
-      setMessage('Foto tidak bisa disimpan: penyimpanan browser diblokir atau penuh.');
+      setMessage(t('set.photoFailed'));
     }
   }
 
@@ -75,18 +77,18 @@ function PhotoPicker({ user }) {
         <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
         <button type="button" className="btn btn--ghost btn--sm" onClick={() => fileRef.current?.click()}>Pilih dari file</button>
         */}
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPickerOpen(true)}>Pilih foto profil</button>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setPickerOpen(true)}>{t('set.pickPhoto')}</button>
         {/* Camera: hidden for now, remove `hidden` to bring it back. */}
-        <button type="button" className="btn btn--ghost btn--sm" hidden onClick={() => setCameraOpen(true)}>Ambil dari kamera</button>
+        <button type="button" className="btn btn--ghost btn--sm" hidden onClick={() => setCameraOpen(true)}>{t('set.camera')}</button>
         {photo && (
           <button type="button" className="btn--link photo-picker__remove"
-            onClick={() => { removePhoto(user._id); setMessage('Foto profil dihapus.'); }}>
-            Hapus foto
+            onClick={() => { removePhoto(user._id); setMessage(t('set.photoRemoved')); }}>
+            {t('set.removePhoto')}
           </button>
         )}
       </div>
       <span className="settings-field__hint" role="status">
-        {message || 'Pilihan foto hanya disimpan di browser ini.'}
+        {message || t('set.photoNote')}
       </span>
       <AvatarPickerDialog open={pickerOpen} onClose={() => setPickerOpen(false)} current={photo}
         onPick={(src) => { store(src); setPickerOpen(false); }} />
@@ -97,23 +99,25 @@ function PhotoPicker({ user }) {
 }
 
 function SecuritySection({ user }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   return (
     <>
       <div className="settings-row">
         <div>
-          <div className="settings-field__label">Password</div>
-          <div className="settings-field__hint">Ganti password akun. Login di perangkat lain akan dikeluarkan.</div>
+          <div className="settings-field__label">{t('set.password')}</div>
+          <div className="settings-field__hint">{t('set.passwordHint')}</div>
         </div>
-        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(true)}>Ganti password</button>
+        <button type="button" className="btn btn--ghost btn--sm" onClick={() => setOpen(true)}>{t('set.changePassword')}</button>
       </div>
-      <Field label="Peran" value={user?.is_admin ? 'Admin' : 'Pengguna'} />
+      <Field label={t('set.role')} value={user?.is_admin ? t('set.role.admin') : t('set.role.user')} />
       <PasswordDialog open={open} onClose={() => setOpen(false)} email={user?.email} />
     </>
   );
 }
 
 function SectionBody({ id, user }) {
+  const { t } = useI18n();
   if (id === 'profil') {
     return (
       <>
@@ -125,25 +129,26 @@ function SectionBody({ id, user }) {
           </div>
         </div>
         <PhotoPicker user={user} />
-        <Field label="Nama tampilan" value={user?.profile?.display_name} />
-        <Field label="Username" value={user?.username} />
-        <Field label="Email" value={user?.email} />
-        <Field label="Inisial" value={user?.profile?.initials} hint="Ditampilkan di avatar saat belum ada foto profil." />
+        <Field label={t('set.displayName')} value={user?.profile?.display_name} />
+        <Field label={t('set.username')} value={user?.username} />
+        <Field label={t('set.email')} value={user?.email} />
+        <Field label={t('set.initials')} value={user?.profile?.initials} hint={t('set.initialsHint')} />
       </>
     );
   }
   if (id === 'keamanan') return <SecuritySection user={user} />;
   return (
     <>
-      <Field label="Level saat ini" value={LEVEL_LABEL[user?.level] ?? user?.level} />
-      <Field label="Status diagnostik" value={user?.diagnostic_status ? 'Selesai' : 'Belum dikerjakan'} />
-      <Field label="Streak" value={`${user?.statistics?.streak_days ?? 0} hari`} />
-      <Field label="Bonus poin" value={user?.statistics?.bonus_points ?? 0} />
+      <Field label={t('set.currentLevel')} value={LEVEL_LABEL[user?.level] ?? user?.level} />
+      <Field label={t('set.diagStatus')} value={user?.diagnostic_status ? t('set.diagDone') : t('set.diagNone')} />
+      <Field label={t('set.streak')} value={t('set.streakDays', { n: user?.statistics?.streak_days ?? 0 })} />
+      <Field label={t('set.bonus')} value={user?.statistics?.bonus_points ?? 0} />
     </>
   );
 }
 
 export default function UserSetting() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [categoryId, setCategoryId] = useState('akun');
   const [sectionId, setSectionId] = useState('profil');
@@ -154,29 +159,29 @@ export default function UserSetting() {
 
   return (
     <div className="page settings-page">
-      <h1>Pengaturan</h1>
+      <h1>{t('set.title')}</h1>
       <div className="settings">
-        <nav className="settings__cats" aria-label="Kategori pengaturan">
+        <nav className="settings__cats" aria-label={t('set.catsAria')}>
           {CATEGORIES.map((c) => (
             <button key={c.id} type="button" onClick={() => pickCategory(c)}
               className={`settings__item${c.id === categoryId ? ' is-active' : ''}`}
               aria-current={c.id === categoryId ? 'true' : undefined}>
-              {c.label}
+              {t(c.label)}
             </button>
           ))}
         </nav>
-        <nav className="settings__sections" aria-label={`Bagian ${category.label}`}>
-          <div className="settings__heading">{category.label}</div>
+        <nav className="settings__sections" aria-label={t('set.sectionsAria', { name: t(category.label) })}>
+          <div className="settings__heading">{t(category.label)}</div>
           {category.sections.map((s) => (
             <button key={s.id} type="button" onClick={() => setSectionId(s.id)}
               className={`settings__item${s.id === section.id ? ' is-active' : ''}`}
               aria-current={s.id === section.id ? 'true' : undefined}>
-              {s.label}
+              {t(s.label)}
             </button>
           ))}
         </nav>
         <section className="settings__content">
-          <h2 className="settings__title">{section.label}</h2>
+          <h2 className="settings__title">{t(section.label)}</h2>
           <SectionBody id={section.id} user={user} />
         </section>
       </div>

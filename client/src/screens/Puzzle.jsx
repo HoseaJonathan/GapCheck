@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { api, useApi } from '../api.js';
 import { Loading } from '../components/Bits.jsx';
+import { useI18n } from '../i18n/index.jsx';
 
 const hhmm = (s) => `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 
 export default function Puzzle() {
+  const { t } = useI18n();
   const { data, loading } = useApi(() => api.puzzle(), []);
   const [choice, setChoice] = useState(null);
   if (loading || !data) return <Loading />;
@@ -19,14 +21,13 @@ export default function Puzzle() {
           <span className="label label--ink">{p.date}</span>
           <span className="label">{p.level.toUpperCase()}</span>
           <span className="label">{p.topic.toUpperCase()}</span>
-          <span className="label label--green">+{p.bonus_points} BONUS</span>
+          <span className="label label--green">+{t('puzzle.bonus', { n: p.bonus_points })}</span>
         </div>
-        <h1 style={{ marginTop: 12 }}>Daily puzzle</h1>
+        <h1 style={{ marginTop: 12 }}>{t('ov.puzzle.title')}</h1>
 
         {p.solved && (
           <div className="callout callout--green" style={{ marginTop: 16 }}>
-            Selesai dalam <span className="mono">{p.solve_time_seconds}s</span> · streak{' '}
-            <span className="mono">{p.streak_days}</span> hari. Bonus tidak pernah menurunkan level kamu.
+            {t('puzzle.solved', { time: `${p.solve_time_seconds}s`, days: p.streak_days })}
           </div>
         )}
 
@@ -53,21 +54,21 @@ export default function Puzzle() {
       </div>
 
       <aside>
-        <div className="label label--ink">THIS WEEK</div>
+        <div className="label label--ink">{t('puzzle.thisWeek')}</div>
         <div className="week" style={{ marginTop: 10 }}>
           {p.week_strip.map((on, i) => (
             <span key={i} className="week__day" style={{ background: on ? 'var(--green)' : 'var(--locked-soft)' }} />
           ))}
         </div>
         <div className="faint mono" style={{ fontSize: 'var(--text-sm)', marginTop: 10 }}>
-          Reset berikutnya {hhmm(p.next_reset_in_seconds)}
+          {t('puzzle.nextReset', { time: hhmm(p.next_reset_in_seconds) })}
         </div>
 
         <hr className="rule" />
-        <div className="label label--ink">TOTAL BONUS POINTS</div>
+        <div className="label label--ink">{t('puzzle.totalBonus')}</div>
         <div className="metric" style={{ fontSize: 'var(--text-xl)', marginTop: 8 }}>{p.total_bonus_points}</div>
 
-        <div className="label label--ink" style={{ marginTop: 24 }}>BONUS BY TOPIC</div>
+        <div className="label label--ink" style={{ marginTop: 24 }}>{t('puzzle.byTopic')}</div>
         <div className="stack" style={{ marginTop: 10 }}>
           {p.bonus_by_topic.map((t) => (
             <div key={t.topic} className="row" style={{ justifyContent: 'space-between', fontSize: 'var(--text-sm)' }}>
@@ -76,13 +77,13 @@ export default function Puzzle() {
           ))}
         </div>
 
-        <div className="label label--ink" style={{ marginTop: 24 }}>RECENT</div>
+        <div className="label label--ink" style={{ marginTop: 24 }}>{t('puzzle.recent')}</div>
         <div className="stack" style={{ marginTop: 10 }}>
           {p.recent.map((r) => (
             <div key={r.date} className="row" style={{ justifyContent: 'space-between', fontSize: 'var(--text-sm)' }}>
               <span className="mono faint">{r.date}</span>
               <span className="mono">{r.solve_time_seconds}s</span>
-              <span className={`mono ${r.misses ? 'amber' : 'faint'}`}>{r.misses} miss</span>
+              <span className={`mono ${r.misses ? 'amber' : 'faint'}`}>{t('puzzle.miss', { n: r.misses })}</span>
             </div>
           ))}
         </div>

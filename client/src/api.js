@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from './i18n/index.jsx';
 
 const BASE = '/api';
 
@@ -124,6 +125,7 @@ export const pathMessage = (overview) =>
 /** Small hook so every screen has the same loading/error shape. */
 export function useApi(fn, deps = []) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
+  const { tc } = useI18n();
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -136,5 +138,6 @@ export function useApi(fn, deps = []) {
     })();
     return () => { alive = false; };
   }, deps);
-  return state;
+  // Server text is swapped for the chosen language here, from data already loaded: no new request.
+  return useMemo(() => ({ ...state, data: tc(state.data), error: state.error?.body ? Object.assign(new Error(state.error.message), state.error, { body: tc(state.error.body) }) : state.error }), [state, tc]);
 }

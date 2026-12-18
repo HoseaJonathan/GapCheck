@@ -3,14 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { api, useApi } from '../api.js';
 import { Loading } from '../components/Bits.jsx';
 import References from '../components/References.jsx';
+import { useI18n } from '../i18n/index.jsx';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const isModuleLocked = (e) => e?.status === 403 && e.body?.reason === 'module_locked';
-
-const BLOOM_ID = {
-  remember: 'Mengingat', understand: 'Memahami', apply: 'Menerapkan',
-  analyze: 'Menganalisis', evaluate: 'Mengevaluasi', create: 'Mencipta',
-};
 
 /** /modules/:id — the material. The questions live at /modules/:id/quiz. */
 export default function ModuleScreen() {
@@ -19,6 +15,7 @@ export default function ModuleScreen() {
 }
 
 function ModuleView({ id }) {
+  const { t } = useI18n();
   const { data, loading } = useApi(() => api.module(id), [id]);
   const [forcedLocked, setForcedLocked] = useState(false);
   const started = useRef(null);
@@ -48,9 +45,9 @@ function ModuleView({ id }) {
     <div className="page module-layout">
       <aside className="module-nav">
         {data.path && (
-          <Link to={`/paths/${data.path.level}`} className="crumb">← Ikhtisar {data.path.title}</Link>
+          <Link to={`/paths/${data.path.level}`} className="crumb">{t('modv.overview', { title: data.path.title })}</Link>
         )}
-        <h2 className="section-title">Modul</h2>
+        <h2 className="section-title">{t('modv.module')}</h2>
         <ol className="module-nav__list">
           {data.siblings.map((s) => {
             const current = s._id === m._id;
@@ -59,7 +56,7 @@ function ModuleView({ id }) {
               <li key={s._id} className={cls}>
                 <span className="module-nav__num">{pad2(s.order)}</span>
                 {s.locked ? <span>{s.title}</span> : <Link to={`/modules/${s._id}`}>{s.title}</Link>}
-                {s.state === 'completed' && <span className="state state--done">Selesai</span>}
+                {s.state === 'completed' && <span className="state state--done">{t('state.done')}</span>}
                 {s.locked && <span className="module-nav__hint">{s.unlock_hint}</span>}
               </li>
             );
@@ -70,8 +67,8 @@ function ModuleView({ id }) {
       {locked ? <LockedNotice module={m} /> : (
         <article className="module-body">
           <div className="eyebrow">
-            Modul {pad2(m.order)} · {BLOOM_ID[m.bloom_level] ?? m.bloom_level}
-            {m.flagged_by_diagnostic && ' · ditandai oleh diagnostik kamu'}
+            {t('modv.module')} {pad2(m.order)} · {t(`bloom.${m.bloom_level}`)}
+            {m.flagged_by_diagnostic && ` · ${t('modv.flagged')}`}
           </div>
           <h1 className="module-body__title">{m.title}</h1>
 
@@ -88,27 +85,26 @@ function ModuleView({ id }) {
               );
             })}
             {/* The schema defaults body to [], so an unwritten module arrives as an empty array. */}
-            {!m.body?.length && <p>Materi modul ini belum ditulis.</p>}
+            {!m.body?.length && <p>{t('modv.empty')}</p>}
           </div>
 
           {m.quiz?.length > 0 ? (
             <section className="module-cta">
               <div>
-                <h2 className="section-title">Selesai membaca?</h2>
+                <h2 className="section-title">{t('modv.done')}</h2>
                 <p className="module-cta__sub">
-                  {m.quiz.length} pertanyaan untuk menguji pemahaman kamu. Lulus di 70% dan modul ini
-                  ditandai selesai, lalu modul berikutnya terbuka.
+                  {t('modv.quizIntro', { n: m.quiz.length })}
                 </p>
               </div>
-              <Link className="btn btn--lg" to={`/modules/${m._id}/quiz`}>Ke soal</Link>
+              <Link className="btn btn--lg" to={`/modules/${m._id}/quiz`}>{t('modv.toQuiz')}</Link>
             </section>
           ) : next && (
             <section className="module-cta">
               <div>
-                <h2 className="section-title">Selesai membaca?</h2>
-                <p className="module-cta__sub">Modul ini tidak punya kuis. Lanjut ke modul berikutnya.</p>
+                <h2 className="section-title">{t('modv.done')}</h2>
+                <p className="module-cta__sub">{t('modv.noQuiz')}</p>
               </div>
-              <Link className="btn btn--lg" to={`/modules/${next._id}`}>Modul berikutnya</Link>
+              <Link className="btn btn--lg" to={`/modules/${next._id}`}>{t('modv.nextModule')}</Link>
             </section>
           )}
 
@@ -126,16 +122,17 @@ function ModuleView({ id }) {
 
 /** A locked module shows no content: only why it is locked and where to go instead. */
 function LockedNotice({ module: m }) {
+  const { t } = useI18n();
   const { data } = useApi(() => api.overview(), []);
   const target = data?.next_up?.module;
   return (
     <article className="module-body">
-      <div className="eyebrow">Modul {pad2(m.order)} · terkunci</div>
+      <div className="eyebrow">{t('modv.module')} {pad2(m.order)} · {t('modv.lockedWord')}</div>
       <h1 className="module-body__title">{m.title}</h1>
       <div className="callout" style={{ marginTop: 'var(--space-5)' }}>{m.unlock_hint}</div>
       {target && (
         <div style={{ marginTop: 'var(--space-5)' }}>
-          <Link className="btn" to={`/modules/${target._id}`}>Ke modul yang terbuka</Link>
+          <Link className="btn" to={`/modules/${target._id}`}>{t('modv.toOpen')}</Link>
         </div>
       )}
     </article>

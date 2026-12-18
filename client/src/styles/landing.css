@@ -42,7 +42,7 @@
 }
 .lp-nav__brand { color: var(--ink); text-decoration: none; }
 .lp-nav__brand:hover { text-decoration: none; }
-.lp-nav__actions { display: flex; gap: var(--space-2); }
+.lp-nav__actions { display: flex; align-items: center; gap: var(--space-2); }
 
 /* ---- hero ---- */
 .lp-hero {

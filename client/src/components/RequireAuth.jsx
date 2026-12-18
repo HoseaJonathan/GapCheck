@@ -1,9 +1,11 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth.jsx';
+import { useI18n } from '../i18n/index.jsx';
 
 /** Shown while /me is answering, so a signed-in reload never flashes the login screen. */
 export function SessionPending() {
-  return <div className="page"><span className="label">MEMUAT SESI…</span></div>;
+  const { t } = useI18n();
+  return <div className="page"><span className="label">{t('session.loading')}</span></div>;
 }
 
 /**

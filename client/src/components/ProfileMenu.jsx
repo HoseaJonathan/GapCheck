@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import { useI18n } from '../i18n/index.jsx';
 import Avatar from './Avatar.jsx';
 
 export const LEVEL_LABEL = { new: 'New', beginner: 'Beginner', intermediate: 'Intermediate' };
@@ -16,6 +17,7 @@ export const LEVEL_LABEL = { new: 'New', beginner: 'Beginner', intermediate: 'In
  * simulator chip.
  */
 export default function ProfileMenu({ user, level, simulated }) {
+  const { t } = useI18n();
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const rootRef = useRef(null);
@@ -51,23 +53,23 @@ export default function ProfileMenu({ user, level, simulated }) {
     <div className="profile-menu" ref={rootRef} onMouseEnter={enter} onMouseLeave={leave}>
       <button type="button" className={`avatar-button${pinned ? ' is-pinned' : ''}`}
         aria-haspopup="true" aria-expanded={open} aria-controls="profile-card"
-        aria-label="Menu akun" title={user?.email} onClick={() => setPinned((p) => !p)}>
+        aria-label={t('profile.menu')} title={user?.email} onClick={() => setPinned((p) => !p)}>
         <Avatar user={user} />
       </button>
 
       {open && (
-        <div id="profile-card" className="profile-card" role="dialog" aria-label="Info akun">
+        <div id="profile-card" className="profile-card" role="dialog" aria-label={t('profile.info')}>
           <div className="profile-card__name">{user?.profile?.display_name ?? user?.username}</div>
           <dl className="profile-card__info">
-            <div><dt>Level</dt><dd>{simulated
-              ? `${LEVEL_LABEL[simulated] ?? simulated} (simulasi; asli: ${LEVEL_LABEL[level] ?? level ?? '—'})`
+            <div><dt>{t('profile.level')}</dt><dd>{simulated
+              ? t('profile.simulated', { sim: LEVEL_LABEL[simulated] ?? simulated, real: LEVEL_LABEL[level] ?? level ?? '—' })
               : LEVEL_LABEL[level] ?? level ?? '—'}</dd></div>
             <div><dt>Email</dt><dd className="profile-card__email">{user?.email}</dd></div>
           </dl>
-          <Link to="/settings" className="profile-card__settings">Pengaturan profil</Link>
+          <Link to="/settings" className="profile-card__settings">{t('profile.settings')}</Link>
           <hr className="profile-card__rule" />
           <div className="profile-card__foot">
-            <button type="button" className="btn--link label profile-card__logout" onClick={logout}>KELUAR</button>
+            <button type="button" className="btn--link label profile-card__logout" onClick={logout}>{t('profile.logout')}</button>
           </div>
         </div>
       )}
