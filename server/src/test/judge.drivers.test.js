@@ -2,21 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { questions as bank } from '../seed/data/questions.js';
+import { questions as diagnostic } from '../seed/data/questions.js';
+import { examQuestions } from '../seed/data/exams/index.js';
 import { buildProgram, hasDriver } from '../judge/program.js';
 import { runLocal } from './judgeLocal.js';
 
 // Drivers run here with the local Node (the same major as the Judge0 image), so the
 // question bank, drivers and reference solutions are checked without Judge0.
-const codeQuestions = bank.filter((q) => q.type === 'code');
+const codeQuestions = [...diagnostic, ...examQuestions].filter((q) => q.type === 'code');
 const question = (slug) => codeQuestions.find((q) => q.slug === slug);
 const ref = (slug) => readFileSync(new URL(`../judge/reference/${slug}.js`, import.meta.url), 'utf8');
 
-const SLUGS = [
-  'filter-active-users', 'toggle-class', 'array-utils', 'group-by-key',
-  'promise-all-prices', 'retry-with-backoff',
-  'questions-difficulty-filter', 'async-error-middleware',
-];
+const SLUGS = codeQuestions.map((q) => q.slug);
 
 /** Runs code against every case of a question; resolves to per-case { name, ok, stdout, stderr, exitCode }. */
 async function runAll(slug, code) {

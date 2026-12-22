@@ -5,7 +5,8 @@
 import { readFileSync } from 'node:fs';
 
 import { JUDGE0_AUTH_HEADERS, JUDGE0_LANGUAGE_ID, JUDGE0_URL } from '../config.js';
-import { questions as bank } from '../seed/data/questions.js';
+import { questions as diagnostic } from '../seed/data/questions.js';
+import { examQuestions } from '../seed/data/exams/index.js';
 import { gradeRuns } from './grade.js';
 import { runBatch } from './judge0Client.js';
 import { buildProgram } from './program.js';
@@ -31,7 +32,7 @@ async function main() {
     process.exit(2);
   }
 
-  const codeQuestions = bank.filter((q) => q.type === 'code');
+  const codeQuestions = [...diagnostic, ...examQuestions].filter((q) => q.type === 'code');
   const filter = codeQuestions.find((q) => q.slug === 'filter-active-users');
   const checks = [
     ...codeQuestions.flatMap((q) => [

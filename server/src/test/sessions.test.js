@@ -407,7 +407,7 @@ describe('retake rule on POST /sessions', () => {
 
   it('an open session is resumed even while new ones are locked', async () => {
     const user = await User.findOne({ email: 'hosea@gapcheck.test' });
-    const published = await Question.find({ is_published: true }).select('_id').lean();
+    const published = await Question.find({ is_published: true, exam_level: null }).select('_id').lean();
     const open = await AssessmentSession.create({
       user_id: user._id, kind: 'checkpoint', started_at: new Date(), question_ids: published.map((q) => q._id),
     });

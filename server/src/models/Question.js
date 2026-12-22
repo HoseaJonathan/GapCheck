@@ -30,6 +30,8 @@ const questionSchema = new mongoose.Schema(
       default: undefined,
     },
     is_published: { type: Boolean, default: true },
+    // Set on final exam questions only. Null (or absent) means the question belongs to the diagnostic.
+    exam_level: { type: String, enum: ['new', 'beginner', 'intermediate', null], default: null },
   },
   { collection: 'questions' },
 );

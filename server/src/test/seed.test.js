@@ -39,9 +39,9 @@ describe('seed', () => {
   });
 
   it('counts documents per collection', async () => {
-    assert.equal(await Question.countDocuments(), 15);
-    assert.equal(await Question.countDocuments({ difficulty: 'easy' }), 5);
-    assert.equal(await Question.countDocuments({ is_published: true }), 15);
+    assert.equal(await Question.countDocuments({ exam_level: null }), 15);
+    assert.equal(await Question.countDocuments({ difficulty: 'easy', exam_level: null }), 5);
+    assert.equal(await Question.countDocuments({ is_published: true, exam_level: null }), 15);
     assert.equal(await LearningPath.countDocuments(), 3);
     assert.equal(await Module.countDocuments(), 22);
     assert.equal(await User.countDocuments(), 4);
@@ -50,7 +50,7 @@ describe('seed', () => {
   });
 
   it('gives every code question exactly one hidden case and covers remember..analyze', async () => {
-    const questions = await Question.find().select('+correct_answer').lean();
+    const questions = await Question.find({ exam_level: null }).select('+correct_answer').lean();
     for (const q of questions) {
       if (q.type === 'code') {
         assert.equal(q.test_cases.filter((c) => c.is_hidden).length, 1, q.slug);
@@ -75,7 +75,7 @@ describe('seed', () => {
       'var-let-const': 'c', 'dom-query': 'b', 'array-map-return': 'd', 'strict-equality': 'c',
       'event-listener': 'a', 'react-props-render': 'b', 'express-route-params': 'c',
     };
-    const mcqs = await Question.find({ type: 'mcq' }).select('+correct_answer').lean();
+    const mcqs = await Question.find({ type: 'mcq', exam_level: null }).select('+correct_answer').lean();
     assert.deepEqual(Object.fromEntries(mcqs.map((q) => [q.slug, q.correct_answer])), expected);
   });
 
@@ -293,7 +293,7 @@ describe('seed', () => {
 
   it('is idempotent', async () => {
     const result = await seed();
-    assert.equal(await Question.countDocuments(), 15);
+    assert.equal(await Question.countDocuments({ exam_level: null }), 15);
     assert.equal(await User.countDocuments(), 4);
     assert.equal(await Submission.countDocuments(), 15);
     assert.equal(await AssessmentSession.countDocuments(), 5);

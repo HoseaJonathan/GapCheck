@@ -15,6 +15,7 @@ import { finishSession } from '../services/sessions.js';
 import { questions as questionData } from './data/questions.js';
 import { paths } from './data/paths.js';
 import { modulesByLevel } from './data/modules.js';
+import { examQuestions } from './data/exams/index.js';
 import {
   PASSWORD, SUPERADMIN_PASSWORD, users as userData, historySnapshots, canonicalRuns, CANONICAL_START, CANONICAL_FINISH,
 } from './data/users.js';
@@ -87,6 +88,8 @@ export async function seed() {
   // Ordered insert: ObjectIds rise in array order, which is the session order.
   const inserted = await Question.insertMany(questionData);
   const questions = new Map(inserted.map((q) => [q.slug, q]));
+  // Inserted after the diagnostic ones; the demo sessions and submissions below use only those.
+  await Question.insertMany(examQuestions);
 
   const pathDocs = await LearningPath.insertMany(paths);
   const modulesByPath = {};
