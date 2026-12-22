@@ -6,7 +6,7 @@ import { useI18n } from '../i18n/index.jsx';
 
 /*
  * Overview = the old Overview plus the old Progress screen, read as one loop:
- * diagnostic -> skill gaps -> recommended module -> progress -> reassessment.
+ * diagnostic -> skill gaps -> recommended module -> progress -> final exam.
  *
  * Two endpoints, loaded together: /overview carries the learning activity, path,
  * puzzle and retake; /progress carries the statistics, history, topic
@@ -19,7 +19,6 @@ import { useI18n } from '../i18n/index.jsx';
  */
 
 const LEVEL_LABEL = { new: 'New', beginner: 'Beginner', intermediate: 'Intermediate' };
-const NEXT_LEVEL = { new: 'beginner', beginner: 'intermediate' };
 const RECENT_INITIAL = 3;
 
 const pct = (ratio) => Math.round(ratio * 100);
@@ -78,7 +77,7 @@ export default function Overview() {
 function SimulationBar({ ov, pr }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
-  const actual = pr.assessed_level ?? ov.actual_level;
+  const actual = ov.actual_level;
   async function stop() {
     setBusy(true);
     await api.setAdminLevel(null);
@@ -134,13 +133,12 @@ function FirstDiagnostic({ ov }) {
 /* ---- 01 hero: skill summary ---- */
 
 /*
- * assessed_level is what the latest sitting scored: weighted_score, the headline
- * and points_to_next_level all belong to it, and the simulator never moves it.
+ * The level shown is the learner's own (a passed exam raises it); weighted_score
+ * stays the diagnostic's, so the two are labelled apart. The headline says where
+ * the final exam stands. The simulator moves neither.
  */
 function Summary({ ov, pr }) {
   const { t } = useI18n();
-  const assessed = pr.assessed_level;
-  const next = NEXT_LEVEL[assessed];
   const latest = pr.latest_session;
   return (
     <div className="dash-summary">
@@ -152,13 +150,11 @@ function Summary({ ov, pr }) {
       </div>
 
       <div className="dash-level">
-        <h1 className="dash-level__name">{LEVEL_LABEL[assessed]}</h1>
+        <h1 className="dash-level__name">{LEVEL_LABEL[pr.actual_level]}</h1>
         <Metric value={pr.weighted_score} unit="%" />
+        <span className="label">{t('ov.summary.score')}</span>
       </div>
-      <p className="dash-level__lead">
-        {ov.headline}
-        {next && <span className="mono faint nowrap"> · {t('ov.summary.threshold', { n: pr.band[next] })}</span>}
-      </p>
+      <p className="dash-level__lead">{ov.headline}</p>
 
       <ScoreTrack score={pr.weighted_score} band={pr.band} />
 
@@ -309,10 +305,16 @@ function Stat({ label, children, caption, badge }) {
   );
 }
 
+/** Where the final exam of this level stands, in one line. */
+function ExamCaption({ exam }) {
+  const { t } = useI18n();
+  return t(`ov.exam.${exam.state}`, { n: exam.modules_left });
+}
+
 function Statistics({ pr }) {
   const { t } = useI18n();
   const previous = pr.sessions.at(-2);
-  const next = NEXT_LEVEL[pr.assessed_level];
+  // While an admin simulates another level, its exam says nothing about the real one.
   return (
     <section className="dash-section">
       <Head n="03" title={t('ov.stats.title')} />
@@ -330,8 +332,8 @@ function Statistics({ pr }) {
         </Stat>
         <Stat label={t('ov.stats.level')}
           badge={pr.simulated_level && <span className="badge badge--green">{t('ov.stats.sim', { level: LEVEL_LABEL[pr.simulated_level].toUpperCase() })}</span>}
-          caption={next ? t('ov.stats.toNext', { n: pr.points_to_next_level, level: LEVEL_LABEL[next] }) : t('ov.stats.top')}>
-          <span className="metric">{LEVEL_LABEL[pr.assessed_level]}</span>
+          caption={pr.exam?.level === pr.actual_level && <ExamCaption exam={pr.exam} />}>
+          <span className="metric">{LEVEL_LABEL[pr.actual_level]}</span>
         </Stat>
         <Stat label={t('ov.stats.modules')}
           caption={`${t('ov.stats.path', { level: LEVEL_LABEL[pr.effective_level] })}${pr.simulated_level ? ` ${t('ov.stats.simSuffix')}` : ''}${
@@ -402,9 +404,33 @@ function Analysis({ pr, retake }) {
               ))}
             </tbody>
           </table>
+          {pr.exam_attempts.length > 0 && <ExamAttempts attempts={pr.exam_attempts} />}
         </div>
       </div>
     </section>
+  );
+}
+
+/** Exam scores are a different measure from the diagnostic, so they are listed, not charted. */
+function ExamAttempts({ attempts }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <div className="label" style={{ marginTop: 'var(--space-4)' }}>{t('ov.exams.title')}</div>
+      <table className="data dash-sessions">
+        <thead><tr><th>{t('ov.exams.level')}</th><th>{t('ov.analysis.date')}</th><th>{t('ov.analysis.score')}</th><th>{t('ov.exams.result')}</th></tr></thead>
+        <tbody>
+          {attempts.map((a) => (
+            <tr key={a._id}>
+              <td><Link to={`/exam/${a._id}`}>{LEVEL_LABEL[a.exam_level]}</Link></td>
+              <td className="num faint">{day(a.taken_at)}</td>
+              <td className="num">{a.percentage}</td>
+              <td className={a.passed ? 'green' : 'amber'}>{t(a.passed ? 'ov.exams.passed' : 'ov.exams.failed')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
   );
 }
 

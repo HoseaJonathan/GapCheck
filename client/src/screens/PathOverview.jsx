@@ -3,7 +3,7 @@ import { api, useApi } from '../api.js';
 import { Bar, Loading } from '../components/Bits.jsx';
 import References from '../components/References.jsx';
 import { useI18n } from '../i18n/index.jsx';
-import { LEVEL_LABEL } from './ModuleLanding.jsx';
+import { LEVEL_BELOW, LEVEL_LABEL } from './ModuleLanding.jsx';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -71,6 +71,20 @@ function StepCard({ step: s, index, preview }) {
   );
 }
 
+/** The end of the learner's own path: how far the final exam is, or that it is open or passed. */
+function ExamBlock({ exam }) {
+  const { t } = useI18n();
+  return (
+    <section className="section">
+      <h2 className="section-title" style={{ marginBottom: 'var(--space-3)' }}>{t('path.exam.title')}</h2>
+      <p>{t(`path.exam.${exam.state}`, { n: exam.modules_left })}</p>
+      {exam.state === 'open' && (
+        <Link className="btn" style={{ marginTop: 'var(--space-3)' }} to="/assessment">{t('path.exam.start')}</Link>
+      )}
+    </section>
+  );
+}
+
 /** /paths/:level: what the path covers, shown before its first module. */
 export default function PathOverview() {
   const { t } = useI18n();
@@ -107,7 +121,7 @@ export default function PathOverview() {
           {preview ? (
             <>
               <span className="callout">
-                {needsDiagnostic ? t('mod.preview.none') : t('mod.preview.above', { level: LEVEL_LABEL[p.level] })}
+                {needsDiagnostic ? t('mod.preview.none') : t('mod.preview.above', { level: LEVEL_LABEL[LEVEL_BELOW[p.level]] })}
               </span>
               {needsDiagnostic && <Link className="btn btn--lg" to="/assessment">{t('mod.startDiagnostic')}</Link>}
             </>
@@ -118,6 +132,8 @@ export default function PathOverview() {
               </Link>
               <span className="path-hero__next">{next.title}</span>
             </>
+          ) : p.exam ? (
+            p.exam.state === 'open' && <Link className="btn btn--lg" to="/assessment">{t('path.exam.start')}</Link>
           ) : (
             <span className="callout callout--green">{t('path.allDone')}</span>
           )}
@@ -166,6 +182,8 @@ export default function PathOverview() {
           {p.steps.map((s, i) => <StepCard key={s.topic ?? 'extra'} step={s} index={i} preview={preview} />)}
         </div>
       </section>
+
+      {p.exam && <ExamBlock exam={p.exam} />}
 
       {p.sources.length > 0 && <References items={p.sources} />}
     </div>

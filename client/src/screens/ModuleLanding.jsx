@@ -4,6 +4,8 @@ import { Loading } from '../components/Bits.jsx';
 import { useI18n } from '../i18n/index.jsx';
 
 export const LEVEL_LABEL = { new: 'New', beginner: 'Beginner', intermediate: 'Intermediate' };
+/** The level whose final exam opens a higher path. */
+export const LEVEL_BELOW = { beginner: 'new', intermediate: 'beginner' };
 const pad2 = (n) => String(n).padStart(2, '0');
 /** Whole hours, rounded; a path with any content shows at least 1 hour. */
 const hours = (minutes) => (minutes > 0 ? Math.max(1, Math.round(minutes / 60)) : 0);
@@ -72,7 +74,7 @@ function PathCard({ path: p, noLevel }) {
         <p>{p.description}</p>
         {access === 'preview' && (
           <div className="callout path-card__notice">
-            {noLevel ? t('mod.preview.none') : t('mod.preview.above', { level: LEVEL_LABEL[p.level] })}
+            {noLevel ? t('mod.preview.none') : t('mod.preview.above', { level: LEVEL_LABEL[LEVEL_BELOW[p.level]] })}
           </div>
         )}
         {p.steps?.length > 0 && (
