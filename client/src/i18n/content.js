@@ -6,6 +6,7 @@ import { en as m4 } from './content/modules4.js';
 import { en as m5 } from './content/modules5.js';
 import { en as xNew } from './content/exam-new.js';
 import { en as xBeginner } from './content/exam-beginner.js';
+import { en as xIntermediate } from './content/exam-intermediate.js';
 
 /*
  * Translation of text that is written by the server (module material, questions, path
@@ -25,7 +26,7 @@ export const hash = (s) => {
 };
 
 // Indonesian source text -> English, by hash.
-const EN_BY_HASH = { ...q, ...m1, ...m2, ...m3, ...m4, ...m5, ...xNew, ...xBeginner };
+const EN_BY_HASH = { ...q, ...m1, ...m2, ...m3, ...m4, ...m5, ...xNew, ...xBeginner, ...xIntermediate };
 // English source text -> Indonesian, by hash.
 const ID_BY_HASH = { ...qId };
 

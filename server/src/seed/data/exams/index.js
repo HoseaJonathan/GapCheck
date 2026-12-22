@@ -5,5 +5,6 @@
  */
 import { newExam } from './new.js';
 import { beginnerExam } from './beginner.js';
+import { intermediateExam } from './intermediate.js';
 
-export const examQuestions = [...newExam, ...beginnerExam];
+export const examQuestions = [...newExam, ...beginnerExam, ...intermediateExam];
