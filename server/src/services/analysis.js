@@ -15,7 +15,8 @@ import Submission from '../models/Submission.js';
  */
 export async function loadLatestAnalysis(userId) {
   const session = await AssessmentSession.findOne({
-    user_id: userId, status: 'finished', 'question_ids.0': { $exists: true },
+    // Exams are reported on their own page; this analysis stays diagnostic.
+    user_id: userId, status: 'finished', kind: { $ne: 'final' }, 'question_ids.0': { $exists: true },
   }).sort({ started_at: -1, _id: -1 }).lean();
   if (!session) return null;
 

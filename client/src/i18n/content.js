@@ -57,11 +57,14 @@ const ID_EXACT = {
 
 // Sentences with numbers or names in them. `tr` translates a captured part that is itself server text.
 const EN_PATTERNS = [
-  [/^Kamu (?:berada )?(-?[\d.,]+) poin dari (\w+)\.$/, (m) => `You are ${m[1]} points from ${m[2]}.`],
+  [/^Ujian akhir (\w+) kamu sudah terbuka\.$/, (m) => `Your ${m[1]} final exam is open.`],
+  [/^Selesaikan (\d+) modul lagi sebelum ujian akhir (\w+)\.$/, (m) => `${m[1]} ${m[1] === '1' ? 'module' : 'modules'} left before your ${m[2]} final exam.`],
+  [/^Selesaikan (\d+) modul lagi untuk membuka ujian akhir (\w+)\.$/, (m) => `Complete ${m[1]} more ${m[1] === '1' ? 'module' : 'modules'} to unlock the ${m[2]} final exam.`],
+  [/^Jalur (\w+) sudah selesai\.$/, (m) => `${m[1]} path complete.`],
+  [/^Level berikutnya dicapai lewat ujian akhir (\w+)\.$/, (m) => `You reach the next level through the ${m[1]} final exam.`],
   [/^Dipilih karena topik (.+) adalah topik terlemah di diagnostik terakhir kamu\.$/, (m) => `Chosen because ${m[1]} is your weakest topic in your latest diagnostic.`],
   [/^Lulus kuis modul (\d+) untuk membuka$/, (m) => `Pass the module ${m[1]} quiz to unlock`],
-  [/^Terbuka setelah asesmen menempatkan kamu di level (\w+)$/, (m) => `Opens once your assessment places you at ${m[1]} level`],
-  [/^Selesaikan (\d+) modul lagi di langkah (.+) untuk membuka asesmen ulang\.$/, (m, tr) => `Complete ${m[1]} more ${m[1] === '1' ? 'module' : 'modules'} in the step "${tr(m[2])}" to unlock the reassessment.`],
+  [/^Terbuka setelah kamu lulus ujian akhir (\w+)$/, (m) => `Opens once you pass the ${m[1]} final exam`],
   [/^Topik (.+) sudah kokoh — akurasi (\d+)%\.$/, (m) => `The ${m[1]} topic is solid — ${m[2]}% accuracy.`],
   [/^Topik (.+) masih menahan skor — (\d+) dari (\d+) soal mendapat poin\.$/, (m) => `The ${m[1]} topic is still holding your score back — ${m[2]} of ${m[3]} questions earned points.`],
   [/^(.+?\.) Topik terlemah kamu saat ini adalah (.+)\.$/, (m, tr) => `${tr(m[1])} Your weakest topic right now is ${m[2]}.`],

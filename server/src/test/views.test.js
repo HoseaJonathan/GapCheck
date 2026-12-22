@@ -12,6 +12,7 @@ import User from '../models/User.js';
 import { createSession } from '../services/tokens.js';
 import { seed } from '../seed/seed.js';
 import { questions as bank } from '../seed/data/questions.js';
+import { listExam } from '../services/questions.js';
 import { setupTestDb, login } from './helpers.js';
 
 const { app } = setupTestDb(seed);
@@ -73,7 +74,7 @@ describe('result, progress and overview computed from the database', () => {
     assert.deepEqual(res.body.learning_path.steps.map((s) => s.module_count), [4, 3, 2]);
     assert.equal(
       res.body.narrative.summary,
-      'Kamu berada 13.1 poin dari Intermediate. Topik terlemah kamu saat ini adalah async.',
+      'Level berikutnya dicapai lewat ujian akhir Beginner. Topik terlemah kamu saat ini adalah async.',
     );
     assert.equal(res.body.user.level, 'beginner');
     assert.deepEqual(res.body.band, { new: 40, beginner: 41, intermediate: 71 });
@@ -126,6 +127,37 @@ describe('result, progress and overview computed from the database', () => {
     assert.ok(b.recent_submissions[0].question_title);
     assert.ok(b.recent_submissions[0].difficulty);
     assert.equal(b.bloom_levels[4].locked, true);
+  });
+
+  it('the headline counts modules left before the exam', async () => {
+    const { headline, exam } = (await get(hosea, '/overview')).body;
+    assert.equal(headline, 'Selesaikan 8 modul lagi sebelum ujian akhir Beginner.');
+    assert.deepEqual(exam, { level: 'beginner', state: 'locked', modules_left: 8 });
+    assert.deepEqual((await get(hosea, '/progress')).body.exam, exam);
+  });
+
+  it('a finished exam changes neither the diagnostic analysis nor the score history', async () => {
+    const before = [(await get(hosea, '/result')).body, (await get(hosea, '/progress')).body];
+    const user = await User.findOne({ email: 'hosea@gapcheck.test' });
+    const attempt = await finishedSession(user, await listExam('beginner'), {
+      kind: 'final', result: { earned: 0, possible: 360, percentage: 0, passed: false, level: 'beginner' },
+    });
+    await AssessmentSession.updateOne({ _id: attempt._id }, { $set: { exam_level: 'beginner' } });
+    try {
+      const after = [(await get(hosea, '/result')).body, (await get(hosea, '/progress')).body];
+      assert.equal(after[0].session_id, before[0].session_id);
+      assert.deepEqual(after[1].sessions, before[1].sessions);
+      assert.equal(after[1].weighted_score, before[1].weighted_score);
+      assert.equal(after[1].breakdown_session_id, before[1].breakdown_session_id);
+      assert.deepEqual(before[1].exam_attempts, []);
+      assert.deepEqual(
+        after[1].exam_attempts.map((a) => [String(a._id), a.exam_level, a.percentage, a.passed]),
+        [[String(attempt._id), 'beginner', 0, false]],
+      );
+      assert.ok(after[1].exam_attempts[0].taken_at);
+    } finally {
+      await AssessmentSession.deleteOne({ _id: attempt._id });
+    }
   });
 
   it('GET /progress for nadia is empty, not an error', async () => {
@@ -346,5 +378,6 @@ describe('a completed path', () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.next_up, null);
     assert.deepEqual(res.body.retake, { allowed: true, kind: 'final', reason: null });
+    assert.equal(res.body.headline, 'Ujian akhir Beginner kamu sudah terbuka.');
   });
 });

@@ -105,6 +105,15 @@ describe('learning paths (Modules landing and path overview)', () => {
     }
   });
 
+  it('only the current path reports its final exam, and a higher path names the exam that opens it', async () => {
+    assert.deepEqual((await overview(hosea, 'beginner')).body.path.exam, { level: 'beginner', state: 'locked', modules_left: 8 });
+    assert.equal((await overview(hosea, 'new')).body.path.exam, null);
+    const higher = (await overview(hosea, 'intermediate')).body.path;
+    assert.equal(higher.exam, null);
+    const hints = new Set(higher.steps.flatMap((s) => s.modules).map((m) => m.unlock_hint));
+    assert.deepEqual([...hints], ['Terbuka setelah kamu lulus ujian akhir Beginner']);
+  });
+
   it('404 for an unknown level, 401 without a token', async () => {
     const unknown = await overview(hosea, 'expert');
     assert.equal(unknown.status, 404);

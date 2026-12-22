@@ -98,14 +98,15 @@ export function lockStates(modules, progress, { open = false } = {}) {
 /**
  * Every module of a preview path is locked, whatever the progress rows say.
  * The rule tells the client what would open it: the first diagnostic for a
- * learner without a level, otherwise a reassessment that reaches this level.
+ * learner without a level, otherwise the final exam of the level below.
  */
 export function previewLocks(modules, userLevel, pathLevel) {
   const lock = LEVELS.includes(userLevel)
     ? {
         locked: true,
         unlock_rule: 'level',
-        unlock_hint: `Terbuka setelah asesmen menempatkan kamu di level ${pathLevel[0].toUpperCase()}${pathLevel.slice(1)}`,
+        // Only higher paths are previews, so there is always a level below to pass.
+        unlock_hint: `Terbuka setelah kamu lulus ujian akhir ${levelLabel(LEVELS[LEVELS.indexOf(pathLevel) - 1])}`,
       }
     : { locked: true, unlock_rule: 'diagnostic', unlock_hint: 'Kerjakan asesmen diagnostik untuk memulai modul ini' };
   return new Map(modules.map((m) => [String(m._id), lock]));

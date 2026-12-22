@@ -9,7 +9,7 @@ import { SOLID_TOPIC_THRESHOLD, GAP_TOPIC_THRESHOLD, MIN_TOPIC_EVIDENCE } from '
 const BLOOM_LEVELS = ['remember', 'understand', 'apply', 'analyze', 'evaluate', 'create'];
 /** Higher-order levels stay locked until the learner reaches Intermediate. */
 const LOCKED_UNTIL_INTERMEDIATE = new Set(['evaluate', 'create']);
-const NEXT_LEVEL_LABEL = { new: 'Beginner', beginner: 'Intermediate' };
+const LEVEL_LABEL = { new: 'New', beginner: 'Beginner', intermediate: 'Intermediate' };
 
 const round2 = (n) => Number(n.toFixed(2));
 const time = (s) => new Date(s.submitted_at).getTime();
@@ -137,8 +137,9 @@ export function acceptanceRate(subs = []) {
 /**
  * @param {Array} topics topicAccuracy() output (sorted, weakest last)
  * @param {object} score  classify() output
+ * @param {string} level  the learner's level now; a passed exam puts it above score.level
  */
-export function narrative(topics, score) {
+export function narrative(topics, score, level = score.level) {
   const solid = topics
     .filter((t) => t.accuracy >= SOLID_TOPIC_THRESHOLD)
     .map((t) => `Topik ${t.topic} sudah kokoh — akurasi ${Math.round(t.accuracy * 100)}%.`);
@@ -147,9 +148,10 @@ export function narrative(topics, score) {
     .map((t) => `Topik ${t.topic} masih menahan skor — ${t.question_count - t.zero_count} dari ${t.question_count} soal mendapat poin.`);
 
   const weakest = weakestAnswered(topics);
-  const position = score.pointsToNextLevel !== null
-    ? `Kamu berada ${score.pointsToNextLevel} poin dari ${NEXT_LEVEL_LABEL[score.level]}.`
-    : 'Kamu sudah di level Intermediate.';
+  // Points measure the diagnostic only; the step up is taken through the exam of the current level.
+  const position = level === 'intermediate'
+    ? 'Kamu sudah di level Intermediate.'
+    : `Level berikutnya dicapai lewat ujian akhir ${LEVEL_LABEL[level]}.`;
   const summary = weakest
     ? `${position} Topik terlemah kamu saat ini adalah ${weakest.topic}.`
     : `${position} Belum ada topik yang bisa dinilai karena tidak ada soal yang dijawab.`;

@@ -129,7 +129,7 @@ test('narrative names async as the gap and the distance to Intermediate', () => 
   const n = narrative(topicAccuracy(questions, bestSubmissions(subs)), classify(subs, questions));
   assert.ok(n.gaps.includes('Topik async masih menahan skor — 0 dari 3 soal mendapat poin.'));
   assert.ok(n.solid.includes('Topik dom sudah kokoh — akurasi 100%.'));
-  assert.equal(n.summary, 'Kamu berada 13.1 poin dari Intermediate. Topik terlemah kamu saat ini adalah async.');
+  assert.equal(n.summary, 'Level berikutnya dicapai lewat ujian akhir Beginner. Topik terlemah kamu saat ini adalah async.');
 });
 
 test('narrative summary for intermediate has no distance', () => {

@@ -1,11 +1,11 @@
 import { HttpError } from '../errors.js';
-import { LEVELS, pathAccess } from '../learning.js';
+import { examStatus, LEVELS, pathAccess } from '../learning.js';
 import LearningPath from '../models/LearningPath.js';
 import Module from '../models/Module.js';
 import User from '../models/User.js';
 import { effectiveLevel, isAdminUser } from './admin.js';
 import { OUTLINE } from './modules.js';
-import { moduleStatuses } from './progression.js';
+import { moduleStatuses, passedExamLevels, progressMap } from './progression.js';
 
 /** Card order on the Modules landing page: 01 New, 02 Beginner, 03 Intermediate. */
 export { LEVELS };
@@ -89,8 +89,14 @@ export async function getPathOverview(userId, level) {
   // The learner continues at the first open module not yet completed (the same rule as next_up).
   const next = outline.find((m) => !m.locked && m.state !== 'completed') ?? null;
 
+  // Only the learner's own path has an exam ahead of it.
+  const exam = access === 'current'
+    ? examStatus({ level, modules, progress: await progressMap(userId, modules), passedExamLevels: await passedExamLevels(userId) })
+    : null;
+
   return {
     path: {
+      exam,
       order: LEVELS.indexOf(level) + 1,
       level,
       access,
