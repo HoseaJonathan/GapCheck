@@ -1,15 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockStates, nextModule, gradeQuiz, retakeEligibility, nextLevel, passesExam, examStatus, examEligibility } from './learning.js';
+import { lockStates, nextModule, gradeQuiz, nextLevel, passesExam, examStatus, examEligibility } from './learning.js';
 
 const a = { _id: 'a', order: 1, topic: 'async', requires: null };
 const b = { _id: 'b', order: 2, topic: 'async', requires: 'a' };
 const c = { _id: 'c', order: 3, topic: 'react', requires: 'b' };
 const mods = [a, b, c];
-const steps = [
-  { title: 'JavaScript asinkron', topic: 'async' },
-  { title: 'React', topic: 'react' },
-];
 
 test('lockStates: open opens every module with no progress at all', () => {
   const l = lockStates(mods, new Map(), { open: true });
@@ -66,65 +62,6 @@ test('gradeQuiz rejects malformed answers', () => {
   assert.equal(gradeQuiz(two, ['a', null]), null);
   assert.equal(gradeQuiz(two, ['a', 1]), null);
   assert.equal(gradeQuiz([], []), null);
-});
-
-test('retakeEligibility', () => {
-  const T = (d) => new Date(`2026-10-${d}T00:00:00Z`);
-  const sessions = [{ finished_at: T('05') }, { finished_at: T('10') }];
-  const done = (d) => ({ state: 'completed', completed_at: T(d) });
-  const run = (modules, progress) => retakeEligibility({ sessions, modules, progress: new Map(progress), steps });
-
-  assert.deepEqual(
-    retakeEligibility({ sessions: [], modules: mods, progress: new Map(), steps }),
-    { allowed: true, kind: 'diagnostic', reason: null },
-  );
-  assert.deepEqual(run(mods, [['a', done('06')], ['b', { state: 'in_progress' }]]), {
-    allowed: false,
-    kind: 'checkpoint',
-    reason: 'Selesaikan 1 modul lagi di langkah JavaScript asinkron untuk membuka asesmen ulang.',
-  });
-  // 2a: step async fully completed, latest completion after last session
-  assert.deepEqual(run(mods, [['a', done('06')], ['b', done('12')]]), {
-    allowed: true,
-    kind: 'checkpoint',
-    reason: null,
-  });
-  // async finished before last session is not enough; React is the current step
-  assert.deepEqual(run(mods, [['a', done('06')], ['b', done('07')]]), {
-    allowed: false,
-    kind: 'checkpoint',
-    reason: 'Selesaikan 1 modul lagi di langkah React untuk membuka asesmen ulang.',
-  });
-  // 2b: whole path completed, all before last
-  assert.deepEqual(run(mods, [['a', done('06')], ['b', done('07')], ['c', done('08')]]), {
-    allowed: true,
-    kind: 'checkpoint',
-    reason: null,
-  });
-  assert.deepEqual(run([], []), {
-    allowed: false,
-    kind: 'checkpoint',
-    reason: 'Belum ada modul untuk jalur kamu.',
-  });
-});
-
-test('retakeEligibility: ISO string dates and topics outside steps', () => {
-  const x = { _id: 'x', order: 1, topic: 'misc', requires: null };
-  const r = retakeEligibility({
-    sessions: [{ finished_at: '2026-10-10T00:00:00Z' }],
-    modules: [x],
-    progress: new Map(),
-    steps,
-  });
-  assert.equal(r.allowed, false);
-  assert.equal(r.reason, 'Selesaikan 1 modul lagi di langkah misc untuk membuka asesmen ulang.');
-  const r2 = retakeEligibility({
-    sessions: [{ finished_at: '2026-10-10T00:00:00Z' }],
-    modules: [x],
-    progress: new Map([['x', { state: 'completed', completed_at: '2026-10-11T00:00:00Z' }]]),
-    steps,
-  });
-  assert.equal(r2.allowed, true);
 });
 
 test('nextLevel climbs one step and stops at intermediate', () => {

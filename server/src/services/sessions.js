@@ -7,8 +7,8 @@ import AssessmentSession from '../models/AssessmentSession.js';
 import Question from '../models/Question.js';
 import Submission from '../models/Submission.js';
 import User from '../models/User.js';
-import { retakeFor } from './progression.js';
-import { listPublished, toSafeQuestion } from './questions.js';
+import { examLevelFor, retakeFor } from './progression.js';
+import { listExam, listPublished, toSafeQuestion } from './questions.js';
 
 // Every function takes `now` last so tests and the seed can pin the clock.
 
@@ -48,11 +48,12 @@ export async function expireIfDue(session, now = new Date()) {
 }
 
 /**
- * Resumes the open session if there is one, otherwise opens a new one over
- * every published question. `created` tells the route 201 from 200.
+ * Resumes the open session if there is one, otherwise opens a new one over the
+ * published diagnostic questions, or over the learner's final exam. `created`
+ * tells the route 201 from 200.
  *
  * The kind is decided here by the retake rule, never by the client, so a
- * learner cannot open a checkpoint early by asking for one. The rule only
+ * learner cannot open an exam early by asking for one. The rule only
  * gates new sessions: an open session is always resumable, so answers already
  * given are never stranded behind a lock.
  */
@@ -65,11 +66,15 @@ export async function startSession(userId, now = new Date()) {
   if (!retake.allowed) throw new HttpError(403, 'retake_locked', { retake });
   const { kind } = retake;
 
-  const published = await listPublished();
+  const examLevel = kind === 'final' ? await examLevelFor(userId) : null;
+  const published = examLevel ? await listExam(examLevel) : await listPublished();
+  // A database that was never given the exam bank: refuse instead of opening an empty, unpassable sitting.
+  if (examLevel && published.length === 0) throw new HttpError(409, 'exam_unavailable');
   let session;
   try {
     session = await AssessmentSession.create({
       user_id: userId, kind, started_at: now, question_ids: published.map((q) => q._id),
+      ...(examLevel && { exam_level: examLevel }),
     });
   } catch (err) {
     // The partial unique index rejected a second open session: a parallel request won, so resume its session.

@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 import { HttpError } from '../errors.js';
-import { lockStates, pathAccess, previewLocks, retakeEligibility } from '../learning.js';
+import { lockStates, pathAccess, previewLocks, examEligibility } from '../learning.js';
 import AssessmentSession from '../models/AssessmentSession.js';
 import LearningPath from '../models/LearningPath.js';
 import Module from '../models/Module.js';
@@ -83,23 +83,39 @@ export async function moduleStatuses(userId, modules) {
 }
 
 /**
- * Whether the learner may start a new assessment, and which kind (spec A4).
- * Every finished session counts, demo snapshots included, since each one is a
- * sitting the learner has had. The path is looked up here rather than through
- * modules.loadPath because modules.js imports this file; only the fields the
- * rule reads are loaded.
+ * The level whose final exam this learner sits. The admin takes the level the
+ * simulator shows; everyone else their own, so a preview can never open an exam.
+ */
+export async function examLevelFor(userId) {
+  const user = await User.findById(userId).select('level simulated_level role').lean();
+  if (!user) return null;
+  return isAdminUser(user) ? effectiveLevel(user) : user.level ?? null;
+}
+
+/** Levels whose final exam this learner has already passed. */
+export async function passedExamLevels(userId) {
+  return AssessmentSession.find({ user_id: userId, kind: 'final', status: 'finished', 'result.passed': true })
+    .distinct('exam_level');
+}
+
+/**
+ * Whether the learner may start a new assessment, and which kind: the diagnostic
+ * once, then the final exam of their level. Every finished session counts, demo
+ * snapshots included, since each one is a sitting the learner has had. The path
+ * is looked up here rather than through modules.loadPath because modules.js
+ * imports this file; only the fields the rule reads are loaded. The admin is
+ * never locked and needs no completed modules.
  */
 export async function retakeFor(userId) {
-  const user = await User.findById(userId).select('level role').lean();
+  const user = await User.findById(userId).select('level simulated_level role').lean();
   if (!user) throw new HttpError(401, 'unknown_user');
-  const path = user.level ? await LearningPath.findOne({ level: user.level }).lean() : null;
-  const [sessions, modules] = await Promise.all([
-    AssessmentSession.find({ user_id: user._id, status: 'finished' }).select('finished_at').lean(),
-    path ? Module.find({ path_id: path._id }).select('order topic requires').sort({ order: 1 }).lean() : [],
-  ]);
+  const finishedCount = await AssessmentSession.countDocuments({ user_id: user._id, status: 'finished' });
   if (isAdminUser(user)) {
-    return { allowed: true, kind: sessions.length ? 'checkpoint' : 'diagnostic', reason: null };
+    return { allowed: true, kind: finishedCount && effectiveLevel(user) ? 'final' : 'diagnostic', reason: null };
   }
-  const progress = await progressMap(user._id, modules);
-  return retakeEligibility({ sessions, modules, progress, steps: path?.steps ?? [] });
+  const level = user.level ?? null;
+  const path = level ? await LearningPath.findOne({ level }).select('_id').lean() : null;
+  const modules = path ? await Module.find({ path_id: path._id }).select('order requires').sort({ order: 1 }).lean() : [];
+  const [progress, passed] = await Promise.all([progressMap(user._id, modules), passedExamLevels(user._id)]);
+  return examEligibility({ level, finishedCount, modules, progress, passedExamLevels: passed });
 }

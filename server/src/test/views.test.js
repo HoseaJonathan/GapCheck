@@ -23,8 +23,8 @@ const post = (token, path, body) => request(app).post(path).set(auth(token)).sen
 const FALLBACK_REASON = 'Modul berikutnya di jalur belajar kamu.';
 const HOSEA_RETAKE = {
   allowed: false,
-  kind: 'checkpoint',
-  reason: 'Selesaikan 3 modul lagi di langkah JavaScript asinkron untuk membuka asesmen ulang.',
+  kind: 'final',
+  reason: 'Selesaikan 8 modul lagi untuk membuka ujian akhir Beginner.',
 };
 const FIRST_DIAGNOSTIC = { allowed: true, kind: 'diagnostic', reason: null };
 
@@ -152,7 +152,7 @@ describe('result, progress and overview computed from the database', () => {
     assert.equal(b.in_progress[0].progress_percent, 50);
     assert.deepEqual(b.path_steps.map((s) => s.module_count), [4, 3, 2]);
     assert.equal(b.puzzle.streak_days, 7);
-    // Module 1 was passed before the last sitting, so it cannot open the checkpoint alone.
+    // One of nine modules is passed, so the final exam is still closed.
     assert.deepEqual(b.retake, HOSEA_RETAKE);
   });
 
@@ -329,7 +329,7 @@ describe('a completed path', () => {
   // Passing every module rewrites hosea's progress, so the seed is put back for anything that follows.
   after(seed);
 
-  it('has no next_up and allows a checkpoint', async () => {
+  it('has no next_up and opens the final exam', async () => {
     const beginner = await LearningPath.findOne({ level: 'beginner' }).lean();
     const mods = await Module.find({ path_id: beginner._id }).select('+quiz.correct_answer').sort({ order: 1 }).lean();
     assert.equal(mods.length, 9);
@@ -345,6 +345,6 @@ describe('a completed path', () => {
     const res = await get(hosea, '/overview');
     assert.equal(res.status, 200);
     assert.equal(res.body.next_up, null);
-    assert.deepEqual(res.body.retake, { allowed: true, kind: 'checkpoint', reason: null });
+    assert.deepEqual(res.body.retake, { allowed: true, kind: 'final', reason: null });
   });
 });

@@ -100,7 +100,8 @@ describe('admin (dev/demo account)', () => {
     });
     const res = await request(app).post('/sessions').set(auth(admin));
     assert.ok(res.status === 200 || res.status === 201, `status ${res.status}`);
-    assert.equal(res.body.kind ?? res.body.session?.kind, 'checkpoint');
+    assert.equal(res.body.kind ?? res.body.session?.kind, 'final');
+    assert.equal(res.body.session.exam_level, user.simulated_level ?? user.level);
     // hosea's retake is still locked by the normal rule.
     assert.equal((await request(app).post('/sessions').set(auth(hosea))).status, 403);
   });

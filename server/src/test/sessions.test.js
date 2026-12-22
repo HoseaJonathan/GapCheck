@@ -391,15 +391,15 @@ describe('retake rule on POST /sessions', () => {
       .send({ answers: mod.quiz.map((q) => q.correct_answer) });
   };
 
-  // The cases below run in order: hosea is locked until the step is passed in the third one.
-  it('a learner who has not finished a step since the last assessment is refused', async () => {
-    const res = await start(hosea, 'diagnostic');
+  // The cases below run in order: hosea is locked until the path is passed in the third one.
+  it('hosea is locked until every module of the path is passed', async () => {
+    const res = await start(hosea);
     assert.equal(res.status, 403);
     assert.equal(res.body.reason, 'retake_locked');
     assert.deepEqual(res.body.retake, {
       allowed: false,
-      kind: 'checkpoint',
-      reason: 'Selesaikan 3 modul lagi di langkah JavaScript asinkron untuk membuka asesmen ulang.',
+      kind: 'final',
+      reason: 'Selesaikan 8 modul lagi untuk membuka ujian akhir Beginner.',
     });
     const user = await User.findOne({ email: 'hosea@gapcheck.test' });
     assert.equal(await AssessmentSession.countDocuments({ user_id: user._id, status: 'in_progress' }), 0);
@@ -420,24 +420,27 @@ describe('retake rule on POST /sessions', () => {
     }
   });
 
-  it('passing the rest of the current step opens a checkpoint', async () => {
-    for (const order of [2, 3, 4]) {
-      const res = await pass(hosea, beginner[order - 1]);
-      assert.equal(res.status, 201, `module ${order}`);
-      assert.equal(res.body.passed, true, `module ${order}`);
+  it('completing the path opens that exam, with only its questions', async () => {
+    for (const m of beginner.slice(1)) {
+      const res = await pass(hosea, m);
+      assert.equal(res.body.passed, true, `module ${m.order}`);
     }
     const overview = await request(app).get('/overview').set(auth(hosea));
-    assert.deepEqual(overview.body.retake, { allowed: true, kind: 'checkpoint', reason: null });
+    assert.deepEqual(overview.body.retake, { allowed: true, kind: 'final', reason: null });
 
     const res = await start(hosea, 'diagnostic');
     assert.equal(res.status, 201);
-    assert.equal(res.body.session.kind, 'checkpoint');
+    assert.equal(res.body.session.kind, 'final');
+    assert.equal(res.body.session.exam_level, 'beginner');
+    assert.equal(res.body.questions.length, 24);
+    assert.ok(res.body.questions.every((q) => q.exam_level === 'beginner' && !('correct_answer' in q)));
   });
 
   it('the first assessment is the diagnostic whatever the client asks, and the next is locked', async () => {
-    const first = await start(nadia, 'checkpoint');
+    const first = await start(nadia, 'final');
     assert.equal(first.status, 201);
     assert.equal(first.body.session.kind, 'diagnostic');
+    assert.ok(first.body.questions.every((q) => q.exam_level === null));
 
     // No answers: she scores 0, lands on the new path and has passed none of its modules.
     const done = await finish(nadia, first.body.session._id);
@@ -447,9 +450,29 @@ describe('retake rule on POST /sessions', () => {
     const again = await start(nadia);
     assert.equal(again.status, 403);
     assert.equal(again.body.reason, 'retake_locked');
-    assert.equal(
-      again.body.retake.reason,
-      'Selesaikan 3 modul lagi di langkah Dasar JavaScript untuk membuka asesmen ulang.',
+    assert.equal(again.body.retake.reason, 'Selesaikan 6 modul lagi untuk membuka ujian akhir New.');
+  });
+
+  it('a passed exam at the top level leaves nothing to take', async () => {
+    const user = await User.findOneAndUpdate(
+      { email: 'nadia@gapcheck.test' }, { $set: { level: 'intermediate' } }, { new: true },
     );
+    await AssessmentSession.create({
+      user_id: user._id, kind: 'final', exam_level: 'intermediate', status: 'finished', question_ids: [],
+      started_at: new Date(), finished_at: new Date(),
+      result: { earned: 320, possible: 320, percentage: 100, level: 'intermediate', passed: true },
+    });
+    const res = await start(nadia);
+    assert.equal(res.status, 403);
+    assert.equal(res.body.retake.reason, 'Jalur Intermediate sudah selesai.');
+  });
+
+  it('no exam questions in the database: 409 exam_unavailable and no session', async () => {
+    await AssessmentSession.deleteMany({ status: 'in_progress' });
+    await Question.deleteMany({ exam_level: 'beginner' });
+    const res = await start(hosea);
+    assert.equal(res.status, 409);
+    assert.equal(res.body.reason, 'exam_unavailable');
+    assert.equal(await AssessmentSession.countDocuments({ status: 'in_progress' }), 0);
   });
 });
