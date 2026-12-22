@@ -3,4 +3,6 @@
  * ../questions.js: nothing here may repeat a diagnostic question, a module quiz
  * item or a module code example.
  */
-export const examQuestions = [];
+import { newExam } from './new.js';
+
+export const examQuestions = [...newExam];
