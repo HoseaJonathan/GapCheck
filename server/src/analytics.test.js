@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { classify, scoreSubmission, POINTS } from './scoring.js';
 import {
   bestSubmissions, topicAccuracy, weakestAnswered, bloomBreakdown, acceptanceRate,
-  narrative, sessionLabels, scoreDeltas,
+  narrative, sessionLabels, scoreDeltas, countedSubmissions,
 } from './analytics.js';
 
 // Canonical bank (same 15 questions as the seed): [id, difficulty, type, tags, bloom, submission]
@@ -143,4 +143,20 @@ test('sessionLabels and scoreDeltas on the five seeded sessions', () => {
   assert.deepEqual(sessionLabels(five).map((s) => s.label), ['Diagnostic 1', 'Checkpoint 1', 'Checkpoint 2', 'Diagnostic 2', 'Diagnostic 3']);
   assert.deepEqual(scoreDeltas(five), { delta_since_first: 23.7, delta_since_previous: 11.4 });
   assert.deepEqual(scoreDeltas(five.slice(0, 1)), { delta_since_first: null, delta_since_previous: null });
+});
+
+test('countedSubmissions: exam MCQ keeps the last answer, code keeps the best', () => {
+  const qs = [{ _id: 'm', type: 'mcq' }, { _id: 'c', type: 'code' }];
+  const at = new Date('2026-01-01T00:00:00Z');
+  const subs = [
+    { _id: '2', question_id: 'm', answer: 'b', points_earned: 0, submitted_at: at },
+    { _id: '1', question_id: 'm', answer: 'a', points_earned: 10, submitted_at: at },
+    { _id: '3', question_id: 'c', points_earned: 20, submitted_at: at },
+    { _id: '4', question_id: 'c', points_earned: 0, submitted_at: new Date('2026-01-02') },
+  ];
+  const pick = (kind, id) => countedSubmissions({ kind }, qs, subs).find((s) => s.question_id === id)._id;
+  assert.equal(pick('final', 'm'), '2'); // same time: the higher _id is the later one
+  assert.equal(pick('final', 'c'), '3');
+  assert.equal(pick('diagnostic', 'm'), '1');
+  assert.equal(countedSubmissions({ kind: 'final' }, qs, subs).length, 2);
 });

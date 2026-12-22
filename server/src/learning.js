@@ -7,7 +7,7 @@
  * String(). `progress` is a Map<String(module_id), { state, completed_at? }>
  * belonging to one user.
  */
-import { QUIZ_PASS_THRESHOLD } from './config.js';
+import { FINAL_EXAM_PASS_THRESHOLD, QUIZ_PASS_THRESHOLD } from './config.js';
 
 /** Path levels in ascending order; an index is the level's rank. */
 export const LEVELS = ['new', 'beginner', 'intermediate'];
@@ -25,6 +25,46 @@ export function pathAccess(userLevel, pathLevel) {
   if (mine < 0 || theirs < 0) return 'preview';
   if (theirs < mine) return 'review';
   return theirs === mine ? 'current' : 'preview';
+}
+
+/** The level a passed final exam moves a learner to; null from the top level. */
+export function nextLevel(level) {
+  const i = LEVELS.indexOf(level);
+  return i < 0 ? null : LEVELS[i + 1] ?? null;
+}
+
+const levelLabel = (level) => level[0].toUpperCase() + level.slice(1);
+
+/** Compared as a ratio of whole points, never the rounded percentage (as gradeQuiz does). */
+export function passesExam(earned, possible) {
+  return possible > 0 && earned / possible >= FINAL_EXAM_PASS_THRESHOLD;
+}
+
+/**
+ * Where the learner stands with the final exam of `level`: locked until every
+ * module of that path is completed, then open, then passed. Null without a level.
+ * `passed` only shows for the top level, since a pass elsewhere moves the learner on.
+ */
+export function examStatus({ level, modules, progress, passedExamLevels }) {
+  if (!level) return null;
+  if (passedExamLevels.includes(level)) return { level, state: 'passed', modules_left: 0 };
+  const left = modules.filter((m) => !isCompleted(progress, m)).length;
+  // A path with no modules has nothing to complete, so its exam stays closed.
+  return { level, state: modules.length > 0 && left === 0 ? 'open' : 'locked', modules_left: left };
+}
+
+/**
+ * Which assessment the learner may start now: the diagnostic until they have
+ * finished one, afterwards the final exam of their level when it is open.
+ */
+export function examEligibility({ level, finishedCount, modules, progress, passedExamLevels }) {
+  if (finishedCount === 0 || !level) return { allowed: true, kind: 'diagnostic', reason: null };
+  const locked = (reason) => ({ allowed: false, kind: 'final', reason });
+  const status = examStatus({ level, modules, progress, passedExamLevels });
+  if (status.state === 'open') return { allowed: true, kind: 'final', reason: null };
+  if (status.state === 'passed') return locked(`Jalur ${levelLabel(level)} sudah selesai.`);
+  if (modules.length === 0) return locked('Belum ada modul untuk jalur kamu.');
+  return locked(`Selesaikan ${status.modules_left} modul lagi untuk membuka ujian akhir ${levelLabel(level)}.`);
 }
 
 const round2 = (n) => Number(n.toFixed(2));

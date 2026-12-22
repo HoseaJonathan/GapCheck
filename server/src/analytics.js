@@ -35,6 +35,26 @@ export function bestSubmissions(subs = []) {
   return [...best.values()];
 }
 
+const later = (a, b) => time(a) - time(b) || String(a._id).localeCompare(String(b._id));
+
+/**
+ * The one submission per question that a session is scored on. In a final exam
+ * a multiple-choice question keeps the last answer, so trying options until one
+ * scores gains nothing; everything else keeps the best.
+ */
+export function countedSubmissions(session, questions = [], subs = []) {
+  if (session?.kind !== 'final') return bestSubmissions(subs);
+  const mcq = new Set(questions.filter((q) => q.type === 'mcq').map((q) => String(q._id)));
+  const last = new Map();
+  for (const s of subs) {
+    const key = String(s.question_id);
+    if (!mcq.has(key)) continue;
+    const cur = last.get(key);
+    if (!cur || later(s, cur) > 0) last.set(key, s);
+  }
+  return [...bestSubmissions(subs.filter((s) => !mcq.has(String(s.question_id)))), ...last.values()];
+}
+
 function pointsByQuestion(best) {
   return new Map(best.map((s) => [String(s.question_id), Number(s.points_earned ?? 0)]));
 }

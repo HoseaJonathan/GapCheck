@@ -75,6 +75,12 @@ export const ADMIN_ENABLED = process.env.NODE_ENV !== 'production';
 export const QUIZ_PASS_THRESHOLD = 0.7;
 
 /**
+ * A final exam is passed at or above this share of its points. Unlike
+ * classification, where exactly 70% is still Beginner.
+ */
+export const FINAL_EXAM_PASS_THRESHOLD = 0.7;
+
+/**
  * Who grades code questions. Anything but "fake" means Judge0, so an old .env without
  * JUDGE_MODE can never silently score respondents with the stand-in judge.
  */

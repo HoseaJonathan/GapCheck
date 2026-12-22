@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lockStates, nextModule, gradeQuiz, retakeEligibility } from './learning.js';
+import { lockStates, nextModule, gradeQuiz, retakeEligibility, nextLevel, passesExam, examStatus, examEligibility } from './learning.js';
 
 const a = { _id: 'a', order: 1, topic: 'async', requires: null };
 const b = { _id: 'b', order: 2, topic: 'async', requires: 'a' };
@@ -125,4 +125,41 @@ test('retakeEligibility: ISO string dates and topics outside steps', () => {
     steps,
   });
   assert.equal(r2.allowed, true);
+});
+
+test('nextLevel climbs one step and stops at intermediate', () => {
+  assert.deepEqual(['new', 'beginner', 'intermediate', null].map(nextLevel), ['beginner', 'intermediate', null, null]);
+});
+
+test('passesExam: 70% exactly passes, one point under fails, on every exam total', () => {
+  for (const [possible, edge] of [[240, 168], [360, 252], [320, 224]]) {
+    assert.equal(passesExam(edge, possible), true);
+    assert.equal(passesExam(edge - 1, possible), false);
+    assert.equal(passesExam(possible, possible), true);
+  }
+  assert.equal(passesExam(0, 0), false);
+});
+
+test('examStatus: locked with a count, then open, then passed; null without a level', () => {
+  const done = new Map(mods.map((m) => [String(m._id), { state: 'completed' }]));
+  const run = (o) => examStatus({ level: 'new', modules: mods, progress: done, passedExamLevels: [], ...o });
+  assert.deepEqual(run({ progress: new Map() }), { level: 'new', state: 'locked', modules_left: mods.length });
+  assert.deepEqual(run({}), { level: 'new', state: 'open', modules_left: 0 });
+  assert.deepEqual(run({ passedExamLevels: ['new'] }), { level: 'new', state: 'passed', modules_left: 0 });
+  assert.equal(run({ level: null }), null);
+});
+
+test('examEligibility', () => {
+  const done = new Map(mods.map((m) => [String(m._id), { state: 'completed' }]));
+  const run = (o) => examEligibility({ level: 'new', finishedCount: 1, modules: mods, progress: done, passedExamLevels: [], ...o });
+  assert.deepEqual(run({ finishedCount: 0 }), { allowed: true, kind: 'diagnostic', reason: null });
+  assert.deepEqual(run({ level: null }), { allowed: true, kind: 'diagnostic', reason: null });
+  assert.deepEqual(run({}), { allowed: true, kind: 'final', reason: null });
+  assert.deepEqual(run({ progress: new Map() }), {
+    allowed: false, kind: 'final', reason: `Selesaikan ${mods.length} modul lagi untuk membuka ujian akhir New.`,
+  });
+  assert.deepEqual(run({ level: 'intermediate', passedExamLevels: ['intermediate'] }), {
+    allowed: false, kind: 'final', reason: 'Jalur Intermediate sudah selesai.',
+  });
+  assert.deepEqual(run({ modules: [] }), { allowed: false, kind: 'final', reason: 'Belum ada modul untuk jalur kamu.' });
 });
