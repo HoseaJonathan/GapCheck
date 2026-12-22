@@ -35,7 +35,7 @@ function levelFor(percentage) {
   return 'intermediate';
 }
 
-// Hosea finished module 1 before his last sitting (2026-09-22), so it alone cannot unlock a checkpoint.
+// Hosea finished module 1 before his last sitting (2026-09-22).
 const HOSEA_MODULE_1_DONE = new Date('2026-09-10T10:00:00Z');
 
 /**

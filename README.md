@@ -100,9 +100,9 @@ Git Bash.
    - `npm run seed`: isi satu soal (`questions-difficulty-filter`) berubah. Perintah
      ini juga mengembalikan data demo ke kondisi awal.
    - `npm run judge:check`: memeriksa Judge0 dengan menjalankan solusi benar dan
-     template untuk kedelapan soal coding, infinite loop, dan kode yang mencetak
-     debug. Hasilnya tabel 20 baris dan harus diakhiri
-     **`Semua 20 pemeriksaan OK.`**
+     template untuk semua soal coding (8 diagnostik dan 18 ujian akhir), infinite
+     loop, dan kode yang mencetak debug. Hasilnya tabel 56 baris dan harus diakhiri
+     **`Semua 56 pemeriksaan OK.`**
    - `server/.env` lama **tidak perlu diubah**. Variabel baru (`JUDGE_MODE`,
      `JUDGE0_URL`, `JUDGE0_LANGUAGE_ID`, `JUDGE0_AUTH_HEADERS`) punya nilai
      bawaan yang benar; lihat `server/.env.example`.
@@ -293,6 +293,18 @@ Setelah `git pull` yang mengubah `package.json`, jalankan `npm install` lagi di
 folder yang berubah. Setelah `git pull` yang mengubah `server/src/seed/`,
 jalankan `npm run seed` lagi.
 
+`npm run seed` **mengosongkan** database. Untuk database yang datanya harus
+tetap ada (misalnya data responden), tambahkan soal ujian akhir dengan:
+
+```bash
+cd server
+npm run seed:exam
+```
+
+Perintah ini hanya menambah atau memperbarui soal ujian akhir (dicocokkan lewat
+`slug`) dan tidak menghapus apa pun. Tanpa soal ujian, tombol mulai ujian
+dijawab bahwa ujian belum tersedia.
+
 ### Login demo
 
 Keduanya memakai password `password123`. Tombol "Isi akun demo" di halaman
@@ -300,15 +312,14 @@ login mengisi akun hosea.
 
 - `hosea@gapcheck.test` — level beginner, 5 sesi asesmen; untuk melihat
   Overview, Result, Progress, dan modul. Modul 1 sudah lulus dan modul 2 baru
-  dibuka (progres 50%), jadi modul berikutnya adalah modul 2. Asesmen ulangnya
-  terkunci sampai langkah async (modul 2–4) selesai; setelah modul 4 lulus,
-  tombol asesmen ulang aktif.
+  dibuka (progres 50%), jadi modul berikutnya adalah modul 2. Ujian akhir
+  Beginner terkunci sampai kesembilan modulnya lulus.
 - `nadia@gapcheck.test` — belum pernah mengerjakan diagnostik; untuk mencoba
-  asesmen dari awal. Setelah diagnostik selesai, asesmen ulangnya terkunci
-  sampai satu langkah path selesai.
+  asesmen dari awal. Diagnostik hanya sekali; sesudahnya yang ada hanya ujian
+  akhir, yang terbuka setelah semua modul jalurnya lulus.
 - `admin@gapcheck.test` — akun admin untuk pengembangan dan demo (bukan fitur
   skripsi, mati saat `NODE_ENV=production`). Semua modul terbuka, kunci jawaban
-  dan pembahasan kuis tampil di bawah setiap soal, asesmen ulang tidak pernah
+  dan pembahasan kuis tampil di bawah setiap soal, ujian akhir tidak pernah
   terkunci, dan pilihan **ADMIN** di bilah atas memindahkan jalur belajar antara
   New, Beginner, dan Intermediate. Mulai di jalur New.
 
@@ -319,21 +330,31 @@ berulang kali — pakai juga untuk mengembalikan data demo ke kondisi awal.
 
 **Sebagai hosea** (sudah punya hasil diagnostik):
 
-1. **Overview** menunjukkan modul berikutnya (modul 2) dan tombol "Asesmen ulang"
-   yang masih terkunci beserta alasannya.
+1. **Overview** menunjukkan modul berikutnya (modul 2) dan jumlah modul yang
+   tersisa sebelum ujian akhir Beginner.
 2. **Result** dan **Progress** menampilkan skor 168/290 = 57,93%, akurasi per
    topik (async paling lemah), dan grafik lima sesi.
 3. Buka **modul 3**: modul ini terkunci dan isinya tidak ditampilkan.
 4. Buka **modul 2**, kerjakan kuis dengan jawaban salah: hanya skor yang muncul.
    Tekan "Coba lagi", jawab dengan benar: pembahasan muncul dan modul 3 terbuka.
-5. Luluskan modul 3 dan 4: tombol "Asesmen ulang" di Overview menjadi aktif.
+5. Buka halaman jalur Beginner: blok **ujian akhir** di bawah langkah-langkah
+   menyebut berapa modul lagi yang harus diluluskan.
 
 **Sebagai nadia** (belum pernah tes):
 
 1. Overview mengajak mulai diagnostik.
 2. Kerjakan diagnostik sampai tekan "Selesai", lalu lihat Result.
-3. Kembali ke Overview: jalur belajar sesuai level sudah muncul, dan asesmen ulang
-   terkunci sampai satu langkah jalur selesai.
+3. Kembali ke Overview: jalur belajar sesuai level sudah muncul, beserta jumlah
+   modul yang tersisa sebelum ujian akhir.
+
+**Sebagai admin** (mencoba ujian akhir tanpa meluluskan modul):
+
+1. Buka Assessment. Kalau akun admin belum pernah tes, kerjakan atau selesaikan
+   dulu diagnostiknya.
+2. Buka Assessment lagi: muncul pengantar ujian akhir. Waktu 60 menit baru
+   berjalan setelah menekan **Mulai ujian**.
+3. Kerjakan lalu selesaikan: halaman hasil ujian menampilkan skor, lulus atau
+   tidak, dan akurasi per topik.
 
 Setelah selesai mencoba, jalankan `npm run seed` di `server/` untuk
 mengembalikan semua data ke kondisi awal.
@@ -364,11 +385,11 @@ setelah dinyalakan.
 - [ ] Jalankan ulang `npm run seed` (di `server/`) tepat sebelum demo, supaya
   data hosea kembali ke sesi kanonik 168/290.
 - [ ] Jalankan `npm run judge:check` (di `server/`) sebelum demo dan sebelum
-  setiap sesi responden: semua 20 pemeriksaan harus `OK`.
-- [ ] Jangan membuka layar Assessment sebagai hosea sebelum atau saat demo hasil.
-  Setiap kunjungan membuka sesi baru; sesi itu bisa kedaluwarsa, selesai
-  otomatis, lalu menggantikan hasil kanonik di Result, Progress, dan Overview.
-  Untuk mendemokan asesmen, pakai akun nadia.
+  setiap sesi responden: semua 56 pemeriksaan harus `OK`.
+- [ ] Di database responden yang sudah ada isinya, jalankan `npm run seed:exam`
+  (bukan `npm run seed`).
+- [ ] Untuk mendemokan diagnostik, pakai akun nadia: membuka layar Assessment
+  sebagai nadia langsung membuat sesi dan menjalankan timer.
 
 ## Autentikasi
 
@@ -427,9 +448,9 @@ login ulang. Tes (`npm test`) membuat secret acak sendiri per run lewat
 
 ## Data demo
 
-Bank soal berisi 15 soal (puzzle masih statis; keputusan A6 belum diambil).
-Path beginner berisi 9 modul lengkap dengan kuis; path new dan intermediate
-masing-masing 2 modul contoh.
+Bank soal berisi 15 soal diagnostik dan 62 soal ujian akhir (44 pilihan ganda,
+18 coding); puzzle masih statis (keputusan A6 belum diambil). Path new berisi 6
+modul, beginner 9, dan intermediate 7.
 Empat sesi pertama milik hosea hanyalah snapshot skor tanpa submission, supaya
 grafik riwayat punya lima titik. Sesi kelima adalah sesi nyata yang dihitung dari
 15 submission: 168/290 = 57,93% → beginner.
@@ -440,12 +461,12 @@ grafik riwayat punya lima titik. Sesi kelima adalah sesi nyata yang dihitung dar
 cd server && npm test
 ```
 
-243 test: fixture kanonik 168/290 = 57.93% → beginner, boundary value 40/41/70/71,
+315 test: fixture kanonik 168/290 = 57.93% → beginner, boundary value 40/41/70/71,
 partisi ekuivalensi 0 dan 100, sesi kosong, soal MCQ, run yang tidak selesai,
 model Mongoose, seed, auth, sesi asesmen (termasuk auto-finish saat waktu habis
-dan penguncian asesmen ulang), modul, view hasil/progres, aturan belajar murni
-(`learning.js`: gating, boundary value kelulusan kuis 70%, kelayakan asesmen
-ulang), gating dan kuis bernilai lewat API, serta konten materi (kunci kuis,
+dan ujian akhir), modul, view hasil/progres, aturan belajar murni
+(`learning.js`: gating, boundary value kelulusan kuis dan ujian akhir 70%,
+kelayakan ujian akhir), gating dan kuis bernilai lewat API, serta konten materi (kunci kuis,
 rantai `requires`), dan penilai kode: setiap soal coding punya driver, solusi
 referensi lulus semua test case dan template tidak (dijalankan dengan Node
 lokal), pesan error tidak membocorkan path sandbox atau kode driver, verdict per
@@ -465,7 +486,7 @@ cd server && npm run judge:check
 ```
 server/src/scoring.js       classify() — murni, tanpa akses database
 server/src/analytics.js     fungsi analitik murni (akurasi per topik/Bloom, delta, dll.)
-server/src/learning.js      aturan belajar murni: lockStates, nextModule, gradeQuiz, retakeEligibility
+server/src/learning.js      aturan belajar murni: lockStates, nextModule, gradeQuiz, examEligibility
 server/src/config.js        EXECUTION_CEILING_MS, SESSION_DURATION_SECONDS, QUIZ_PASS_THRESHOLD
 server/src/models/          model Mongoose: User, Question, Submission, AssessmentSession,
                             LearningPath, Module, Progress, QuizAttempt
@@ -480,7 +501,7 @@ judge0/                     image Judge0 1.13.1 + Node 22 + Express 4, judge0.co
 server/src/data/            puzzle.static.js — data Daily Puzzle statis (sampai keputusan A6)
 server/src/seed/            data contoh dan skrip `npm run seed`
 client/src/styles/tokens.css  design token (warna, skala tipografi, split sans/mono)
-client/src/screens/         Overview, Progress, Result, Module, Assessment, Puzzle
+client/src/screens/         Overview, Progress, Result, Module, Assessment, ExamResult, Puzzle
 docs/DECISIONS.md           kontradiksi mockup vs BAB 3 + usulan revisi tabel
 ```
 
@@ -491,11 +512,11 @@ docs/DECISIONS.md           kontradiksi mockup vs BAB 3 + usulan revisi tabel
 | 0 Scaffold           | selesai — docker-compose berisi MongoDB dan Judge0                                                               |
 | 1 Design token       | selesai                                                                                                           |
 | 2 Auth               | selesai — bcrypt, access JWT 15 menit + refresh token berotasi di cookie httpOnly, logout mencabut sesi (lihat [Autentikasi](#autentikasi)) |
-| 3 Question bank      | selesai — model Mongoose, 15 soal                                                                                |
+| 3 Question bank      | selesai — model Mongoose, 15 soal diagnostik + 62 soal ujian akhir                                                                                |
 | 4 Diagnostic session | selesai — sesi tersimpan, auto-expire                                                                            |
 | 5 Judge0             | selesai untuk tes diagnostik — Judge0 self-hosted (Node 22), driver per soal, `npm run judge:check`; latihan coding di modul belum ada |
 | 6 Classification     | selesai dan teruji                                                                                                |
-| 7 Learning path      | selesai — penugasan otomatis dari level; modul terkunci berurutan (`requires`) dan asesmen ulang diatur server |
+| 7 Learning path      | selesai — penugasan otomatis dari level; modul terkunci berurutan (`requires`) dan ujian akhir diatur server |
 | 8 Modules + progress | selesai — progres tersimpan, gating dan kuis bernilai (lulus ≥ 70%, ulang tanpa batas) berjalan di server       |
 | 9 Puzzle             | tampil, data statis —**belum disetujui masuk scope** (lihat DECISIONS.md)                                  |
 | 10 Testing           | unit test selesai; matriks black box belum ditulis                                                                |

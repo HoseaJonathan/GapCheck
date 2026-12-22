@@ -1,7 +1,7 @@
 # Final exam per learning path
 
 Date: 2026-12-22
-Status: written design, waiting for review
+Status: implemented
 Branch: `revision-1.0`
 
 ## Intent

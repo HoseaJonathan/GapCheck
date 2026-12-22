@@ -66,39 +66,81 @@ terpengaruh**.
   berlaku, karena sandbox berjalan tanpa cgroup (lihat I2). BAB 3 tinggal
   disamakan menjadi 5 detik.
 
-### A4. Retake dan checkpoint
+### A4. Ujian akhir per jalur (menggantikan retake dan checkpoint)
 
-**Keputusan sudah diambil dan diterapkan di kode.**
+**Keputusan sudah diambil dan diterapkan di kode** (spec
+`docs/superpowers/specs/2026-12-22-final-exam-design.md`).
 
-- Mockup punya tombol Retake assessment, Checkpoint challenge yang menilai
-  ulang, dan riwayat skor lima sesi. Proposal memodelkan satu diagnostik sekali
-  saja sebagai boolean `diagnostic_status`.
-- **Aturan yang diterapkan** (`retakeEligibility` di `server/src/learning.js`;
-  jenis sesi ditentukan server, `kind` dari klien diabaikan):
-  1. Diagnostik pertama selalu boleh dikerjakan.
-  2. Sesudahnya yang boleh hanya *checkpoint*, yaitu kalau salah satu terpenuhi:
-     (a) satu langkah path (kelompok modul dengan `topic` yang sama) menjadi
-     selesai sejak asesmen terakhir, artinya semua modulnya lulus dan kelulusan
-     terakhirnya setelah `finished_at` sesi terakhir (modul yang lulus sebelum
-     asesmen terakhir tetap dihitung sebagai bagian langkah, tetapi tidak cukup
-     sendirian); atau (b) seluruh modul di path sudah selesai.
-  3. Selain itu `POST /sessions` dijawab 403 `retake_locked` dengan `reason`,
-     misalnya "Selesaikan 3 modul lagi di langkah JavaScript asinkron untuk
-     membuka asesmen ulang." `GET /overview` dan `GET /progress` membawa
-     `retake: { allowed, kind, reason }`.
-  4. Sesi yang masih `in_progress` selalu bisa dilanjutkan.
-- **Sudah dikerjakan.** Koleksi `assessment_sessions` (tabel C5); aturan
-  asesmen ulang menurunkan statusnya dari sesi yang sudah selesai, sedangkan
-  field `users.diagnostic_status` tetap disimpan sebagai penanda cepat.
-- **Masih tersisa untuk dokumen.** Use case "Mengulang asesmen" pada use case
-  diagram, class diagram, dan tabel `users` (nasib `diagnostic_status`).
-- **Setelah level berubah.** Pengguna memakai path level barunya mulai dari
-  modul pertama; progres di path lama tetap tersimpan tetapi tidak dipakai. Path
-  lama tetap **bisa dibuka kembali** untuk mengulang materi (lihat A5b), tetapi
-  penyelesaian modul di sana tidak menghitung: tidak masuk tile *modules
-  completed* (dilaporkan terpisah sebagai `modules_completed_other`) dan tidak
-  membuka asesmen ulang, karena `retakeFor` hanya memuat path level pengguna
-  saat ini.
+- **Masalahnya.** Mockup punya tombol Retake assessment, Checkpoint challenge yang
+  menilai ulang, dan riwayat skor lima sesi. Proposal memodelkan satu diagnostik
+  sekali saja sebagai boolean `diagnostic_status`. Checkpoint yang sempat
+  diterapkan memakai bank soal diagnostik, padahal modul mengajarkan materi yang
+  dekat dengan jawaban soal itu.
+- **Alur.** Diagnostik (sekali) → modul pada jalur level sekarang → ujian akhir →
+  level berikutnya.
+- **Aturan yang diterapkan** (`examEligibility` dan `passesExam` di
+  `server/src/learning.js`; jenis sesi ditentukan server, `kind` dari klien
+  diabaikan):
+  1. Diagnostik hanya dikerjakan sekali. Asesmen ulang dan checkpoint tidak ada
+     lagi; sesi `checkpoint` lama tetap tersimpan.
+  2. Ujian akhir level sekarang terbuka setelah semua modul jalur itu
+     `completed`. Jalur review dan pratinjau tidak punya ujian. Sebelum itu
+     `POST /sessions` dijawab 403 `retake_locked` dengan `reason`, misalnya
+     "Selesaikan 8 modul lagi untuk membuka ujian akhir Beginner."
+     `GET /overview` dan `GET /progress` membawa
+     `retake: { allowed, kind, reason }` dengan `kind` `diagnostic` atau `final`.
+  3. Isi ujian tetap, dua soal pilihan ganda per modul dan dua soal coding per
+     langkah. Soalnya tidak sama dengan soal diagnostik, kuis modul, maupun
+     contoh kode di materi.
+
+     | Ujian | Pilihan ganda | Coding | Total poin |
+     |---|---|---|---|
+     | New | 12 × 10 | 6 × 20 | 240 |
+     | Beginner | 18 × 10 | 6 × 30 | 360 |
+     | Intermediate | 14 × 10 | 6 × 30 | 320 |
+
+  4. **Lulus kalau poin diperoleh / poin tersedia ≥ 0,7**
+     (`FINAL_EXAM_PASS_THRESHOLD`), dibandingkan pada poin bulat, bukan
+     persentase yang sudah dibulatkan. Berbeda dari klasifikasi, di mana tepat
+     70% masih Beginner. Pilihan ganda saja paling tinggi 50%, sehingga kelulusan
+     selalu menuntut poin coding.
+  5. Lulus menaikkan `users.level` satu tingkat; gagal tidak mengubah apa pun.
+     Boleh diulang tanpa batas dan tanpa jeda, dan level tidak pernah turun.
+     Lulus ujian Intermediate menandai jalur itu selesai.
+  6. Pilihan ganda: **jawaban terakhir** yang dihitung. Respons, daftar
+     submission, dan Recent submissions tidak membawa verdict atau poinnya, dan
+     kunci tidak pernah dikirim. Coding: umpan balik dan partial credit sama
+     seperti diagnostik.
+  7. Waktu 60 menit. Kalau habis, sesi diselesaikan dan dinilai apa adanya
+     (A7). Sebelum ujian ada layar pengantar dengan tombol "Mulai ujian", supaya
+     membuka tab Assessment tidak langsung menjalankan timer.
+  8. Analisis gap (topik lemah, modul yang ditandai, tingkat Bloom, halaman
+     Result) tetap hanya membaca diagnostik atau checkpoint lama, tidak pernah
+     ujian akhir. Hasil ujian punya halaman sendiri (`GET /sessions/:id/result`)
+     berisi skor, lulus atau tidak, dan akurasi per topik, tanpa daftar soal.
+  9. Akun admin boleh membuka ujian level efektifnya tanpa syarat modul;
+     kelulusannya tidak mengubah level simulasi.
+- **Penyimpangan sadar dari mockup.** Judul Overview tidak lagi menyebut jarak
+  poin ke level berikutnya. Setelah diagnostik, judulnya "Selesaikan N modul lagi
+  sebelum ujian akhir New.", "Ujian akhir New kamu sudah terbuka.", atau "Jalur
+  Intermediate sudah selesai." Skor diberi label skor diagnostik, karena level
+  dan skor itu sekarang boleh berbeda. Riwayat skor hanya memuat diagnostik dan
+  checkpoint lama; percobaan ujian ditabelkan terpisah karena instrumennya lain
+  dan skornya tidak sebanding.
+- **Masih tersisa untuk dokumen (BAB 3).** Use case "Mengerjakan ujian akhir"
+  menggantikan "Mengulang asesmen"; activity diagram ujian; class diagram; tabel
+  `questions` dan `assessment_sessions` (C1, C5); kasus uji black box (batas 70%
+  untuk setiap ujian dan kelayakan pada setiap keadaan).
+- **Akibat untuk BAB 4.** Perbandingan skor diagnostik dengan checkpoint tidak
+  bisa lagi dipakai sebagai bukti peningkatan. Kalau rencana evaluasi membutuhkan
+  perbandingan sebelum dan sesudah, perlu tambahan diagnostik ulang yang hanya
+  mencatat skor tanpa mengubah level. **Tim perlu memutuskan ini sebelum
+  pengambilan data.**
+- **Setelah level berubah.** Pengguna memakai path level barunya mulai dari modul
+  pertama. Path lama tetap **bisa dibuka kembali** untuk mengulang materi (lihat
+  A5b), tetapi penyelesaian modul di sana tidak menghitung: tidak masuk tile
+  *modules completed* (dilaporkan terpisah sebagai `modules_completed_other`) dan
+  tidak membuka ujian akhir.
 
 ### A5. Gating modul
 
@@ -238,6 +280,7 @@ Baris berikut ditulis dalam gaya tabel BAB 3 yang sudah ada dan siap disalin.
 | `correct_answer` | String | Kunci jawaban soal bertipe `mcq`. Tidak pernah dikirim ke klien. |
 | `requirements` | Array of String | Daftar ketentuan yang ditampilkan pada panel kiri layar asesmen. |
 | `sample` | Object | Contoh `{ request, expected }` yang ditampilkan di bawah daftar ketentuan. |
+| `exam_level` | String | `new`, `beginner`, atau `intermediate` untuk soal ujian akhir; `null` untuk soal diagnostik. Tes diagnostik dan `GET /questions` mengecualikan soal yang memilikinya. |
 
 ### C2. Tambahan pada tabel `submissions`
 
@@ -277,7 +320,7 @@ Nilai `verdict` diperluas menjadi empat: `Accepted`, `Wrong Answer`,
 | `module_id` | ObjectId | Referensi ke `modules`. |
 | `percent_complete` | Number | Persentase penyelesaian modul, hanya bernilai 50 (materi dibuka pertama kali) atau 100 (kuis lulus). |
 | `state` | String | Status modul: `in_progress` atau `completed`. Status `locked` tidak disimpan; modul tanpa baris progres terkunci atau terbuka menurut `modules.requires`. |
-| `completed_at` | Date | Waktu kuis pertama kali lulus. Ditulis sekali dan tidak pernah ditimpa; dasar aturan asesmen ulang (A4). |
+| `completed_at` | Date | Waktu kuis pertama kali lulus. Ditulis sekali dan tidak pernah ditimpa. |
 | `last_position` | String | Posisi terakhir pengguna di dalam modul. |
 | `updated_at` | Date | Waktu pembaruan terakhir. |
 
@@ -287,13 +330,15 @@ Nilai `verdict` diperluas menjadi empat: `Accepted`, `Wrong Answer`,
 |---|---|---|
 | `_id` | ObjectId | Kunci utama sesi asesmen. |
 | `user_id` | ObjectId | Referensi ke `users`. |
-| `kind` | String | Jenis sesi: `diagnostic` atau `checkpoint`. |
+| `kind` | String | Jenis sesi: `diagnostic` atau `final`. Nilai `checkpoint` hanya ada pada data lama. |
+| `exam_level` | String | Level ujian akhir yang dikerjakan; hanya pada sesi `final`. |
 | `status` | String | Status sesi: `in_progress` atau `finished`. |
 | `percentage` | Number | Persentase skor tertimbang pada sesi tersebut (disimpan di dalam `result`). |
-| `level` | String | Level hasil klasifikasi pada sesi tersebut (disimpan di dalam `result`). |
+| `level` | String | Pada diagnostik: level hasil klasifikasi. Pada `final`: level pengguna setelah percobaan itu (disimpan di dalam `result`). |
+| `passed` | Boolean | Lulus atau tidak; hanya pada sesi `final` (disimpan di dalam `result`). |
 | `started_at` | Date | Waktu sesi dimulai. |
 | `finished_at` | Date | Waktu sesi selesai. |
-| `result` | Object | Snapshot hasil saat sesi selesai: `{ earned, possible, percentage, level }`. |
+| `result` | Object | Snapshot hasil saat sesi selesai: `{ earned, possible, percentage, level, passed }`. |
 | `elapsed_seconds` | Number | Durasi pengerjaan sesi. |
 
 Dengan adanya tabel ini, field `users.diagnostic_status` menjadi turunan dan
@@ -332,7 +377,7 @@ Daily Puzzle dalam scope.
 | Kode sesuai diagram UML | Belum — A4, A5, A5b, A7 belum punya diagram (aturannya sudah final di kode). |
 | Nama koleksi dan field sesuai tabel basis data | Kode sudah mengikuti C1–C6 (model Mongoose di `server/src/models`); tinggal memasukkan bagian C ke dokumen BAB 3. |
 | UI sesuai mockup | **Menyimpang secara sadar** sejak redesign (lihat G). Editor kode masih textarea biasa, belum ada syntax highlighting. |
-| Tidak ada perilaku mockup tanpa bagian proposal | Belum — Puzzle, gating modul, kuis bernilai, timer, dan retake sudah berjalan di kode tetapi belum punya narasi di BAB 3. |
+| Tidak ada perilaku mockup tanpa bagian proposal | Belum — Puzzle, gating modul, kuis bernilai, timer, dan ujian akhir sudah berjalan di kode tetapi belum punya narasi di BAB 3. |
 | Setiap kebutuhan punya kasus uji black box | Sebagian — validasi `?difficulty=` dan 401 sudah diuji; matriks equivalence partitioning dan boundary value analysis belum ditulis. |
 
 ### Aturan penilaian yang harus masuk narasi BAB 3
@@ -347,15 +392,16 @@ peserta mengirim ulang jawaban. Tulis bersama keputusan A1.
 
 ### Ancaman validitas (untuk interpretasi BAB 4)
 
-- **Checkpoint memakai bank soal yang sama dengan diagnostik.** Modul sengaja
-  mengajarkan konsep yang diukur soal diagnostik, dan sebagian contoh kodenya
-  dekat dengan solusi soal itu (modul beginner 7 hampir sama dengan
-  `async-error-middleware`, modul 6 dengan `questions-difficulty-filter`, modul 4
-  mendekati `promise-all-prices`, modul intermediate 1 dengan
-  `retry-with-backoff`). Kenaikan skor checkpoint (A4) karena itu sebagian
-  mencerminkan paparan terhadap soal dan contoh solusinya, bukan murni
-  peningkatan kompetensi. Sebutkan sebagai ancaman validitas, atau pisahkan bank
-  soal checkpoint bila ingin mengklaim peningkatan kemampuan.
+- **Soal ujian akhir tetap dan boleh diulang tanpa batas.** Kelulusan pada
+  percobaan ke sekian adalah bukti kompetensi yang lebih lemah, dan akurasi per
+  topik setelah gagal memberi petunjuk sebagian. Laporkan jumlah percobaan sampai
+  lulus.
+- **Level bisa berasal dari dua instrumen.** Level pengguna bisa berasal dari
+  diagnostik atau dari ujian akhir; pisahkan keduanya dalam analisis
+  (`assessment_sessions.kind`).
+- **Data sesi `checkpoint` lama** (bila ada) memakai bank soal diagnostik,
+  sedangkan beberapa contoh kode modul dekat dengan solusi soal itu. Jangan
+  dipakai sebagai bukti peningkatan kemampuan.
 - **Kunci kuis modul bisa ditebak lewat skor.** Percobaan gagal tidak
   mengirim kunci, tetapi tetap mengembalikan `correct_count`, dan kuis boleh
   diulang tanpa batas (A5). Peserta bisa mengubah satu jawaban per percobaan
@@ -363,7 +409,7 @@ peserta mengirim ulang jawaban. Tulis bersama keputusan A1.
   lulus" karena itu tidak murni mengukur pemahaman; percobaan yang banyak dan
   cepat berturut-turut lebih mungkin menandakan penebakan. Sejak A5b, permukaan
   ini melebar: kuis di seluruh path level bawah juga terbuka untuk dicoba,
-  walau hasilnya tidak memengaruhi level maupun kelayakan asesmen ulang. Tafsirkan metrik ini
+  walau hasilnya tidak memengaruhi level maupun kelayakan ujian akhir. Tafsirkan metrik ini
   bersama selang waktu antarpercobaan (`submitted_at` di `quiz_attempts`).
 
 ## E. Sumber materi modul (untuk BAB 3 dan Daftar Pustaka)
@@ -470,7 +516,7 @@ modul baru ini tidak menambah ancaman validitas pada bagian D.
 ### Akun admin (alat pengembangan, bukan fitur skripsi)
 
 Akun `admin@gapcheck.test` (field `users.role = "admin"`) membuka semua modul,
-menampilkan kunci kuis, tidak mengunci asesmen ulang, dan dapat berpindah jalur
+menampilkan kunci kuis, selalu boleh membuka ujian akhir, dan dapat berpindah jalur
 lewat `PATCH /admin/level`. Akun ini hanya untuk pengujian dan demo, dinonaktifkan
 ketika `NODE_ENV=production` (`ADMIN_ENABLED`), dan **tidak** dimasukkan ke BAB 3.
 Bila penguji menanyakannya, posisinya sama dengan data seed: perangkat bantu
@@ -572,7 +618,7 @@ disimpan dalam huruf kecil.
 
 **Keputusan sudah diambil dan diterapkan di kode** (sub-proyek 3, spec
 `docs/superpowers/specs/2026-11-23-judge0-diagnostic-design.md`). Soal coding di
-tes diagnostik dan checkpoint dinilai oleh Judge0 yang benar-benar menjalankan
+tes diagnostik dan ujian akhir dinilai oleh Judge0 yang benar-benar menjalankan
 kode siswa terhadap setiap test case. `fakeJudge0()` hanya dipakai unit test.
 Latihan coding di modul belum ada; penghubungnya dirancang agar bisa dipakai
 ulang.
