@@ -46,6 +46,7 @@ const EN_EXACT = {
   'Password minimal 8 karakter.': 'Password must be at least 8 characters.',
   'Password baru wajib diisi.': 'New password is required.',
   'Password baru minimal 8 karakter.': 'New password must be at least 8 characters.',
+  'Kerjakan asesmen diagnostik untuk memulai modul ini': 'Take the diagnostic assessment to start this module',
 };
 const ID_EXACT = {
   'Opens at Intermediate': 'Terbuka di Intermediate',
@@ -56,6 +57,7 @@ const EN_PATTERNS = [
   [/^Kamu (?:berada )?(-?[\d.,]+) poin dari (\w+)\.$/, (m) => `You are ${m[1]} points from ${m[2]}.`],
   [/^Dipilih karena topik (.+) adalah topik terlemah di diagnostik terakhir kamu\.$/, (m) => `Chosen because ${m[1]} is your weakest topic in your latest diagnostic.`],
   [/^Lulus kuis modul (\d+) untuk membuka$/, (m) => `Pass the module ${m[1]} quiz to unlock`],
+  [/^Terbuka setelah asesmen menempatkan kamu di level (\w+)$/, (m) => `Opens once your assessment places you at ${m[1]} level`],
   [/^Selesaikan (\d+) modul lagi di langkah (.+) untuk membuka asesmen ulang\.$/, (m, tr) => `Complete ${m[1]} more ${m[1] === '1' ? 'module' : 'modules'} in the step "${tr(m[2])}" to unlock the reassessment.`],
   [/^Topik (.+) sudah kokoh — akurasi (\d+)%\.$/, (m) => `The ${m[1]} topic is solid — ${m[2]}% accuracy.`],
   [/^Topik (.+) masih menahan skor — (\d+) dari (\d+) soal mendapat poin\.$/, (m) => `The ${m[1]} topic is still holding your score back — ${m[2]} of ${m[3]} questions earned points.`],

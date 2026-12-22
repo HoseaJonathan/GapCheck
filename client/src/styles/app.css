@@ -213,7 +213,7 @@ table.data td.num { font-family: var(--font-mono); font-variant-numeric: tabular
 .paths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-5); margin-top: var(--space-6); }
 .path-card {
   background: var(--surface); border: 1px solid var(--rule-strong); border-radius: var(--radius-lg);
-  display: flex; flex-direction: column;
+  display: flex; flex-direction: column; overflow: hidden;
 }
 .path-card__head { padding: var(--space-5); border-bottom: 1px solid var(--rule); position: relative; }
 .path-card__num { font-size: var(--text-sm); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
@@ -233,25 +233,27 @@ table.data td.num { font-family: var(--font-mono); font-variant-numeric: tabular
 .path-card__foot { margin-top: auto; padding-top: var(--space-5); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); }
 .path-card__meta { font-size: var(--text-sm); color: var(--ink-muted); }
 
-/* Current: the learner's own level. A marker, not a loud fill. */
-.path-card.is-current { border-color: var(--green); }
-.path-card.is-current .path-card__head { background: var(--green-soft); border-bottom-color: var(--green-mid); }
+/* Level identity: one green ramp, pale to deep, so the three cards read as
+   steps of one ladder. The meter repeats it for anyone who cannot tell the
+   shades apart. */
+.path-card__meter { display: flex; gap: 4px; margin-top: var(--space-3); }
+.path-card__meter i { width: 28px; height: 4px; border-radius: 999px; background: currentColor; opacity: 0.25; }
+.path-card__meter i.is-on { opacity: 1; }
+.path-card--new .path-card__head { background: var(--green-soft); border-bottom-color: var(--green-mid); color: var(--green); }
+.path-card--beginner .path-card__head { background: var(--green); border-bottom-color: var(--green); color: #fff; }
+.path-card--intermediate .path-card__head { background: var(--green-deep); border-bottom-color: var(--green-deep); color: #fff; }
+.path-card--beginner .path-card__num,
+.path-card--intermediate .path-card__num { color: var(--code-ink); }
+
+/* Current: the learner's own level, ringed. */
+.path-card.is-current { border-color: var(--green); box-shadow: 0 0 0 2px var(--green); }
 .path-card__here {
   position: absolute; top: var(--space-5); right: var(--space-5);
   font-size: var(--text-xs); font-weight: 500; white-space: nowrap;
   border: 1px solid var(--green); color: var(--green); background: var(--surface);
   padding: 3px 9px; border-radius: 999px;
 }
-/* Review: a level already passed (spec A5b). Open, so never greyed out. */
-.path-card.is-review { background: var(--surface); }
-/* Locked: present but not reachable yet. */
-.path-card.is-locked { background: var(--locked-soft); border-color: var(--rule); }
-.path-card.is-locked .path-card__head { border-bottom-color: var(--rule); }
-.path-card.is-locked .path-card__num,
-.path-card.is-locked .path-card__level,
-.path-card.is-locked h2,
-.path-card.is-locked p,
-.path-card.is-locked .path-card__steps li { color: var(--locked); }
+.path-card__notice { font-size: var(--text-sm); line-height: var(--leading-body); }
 
 /* ================= path overview ================= */
 .path-hero {

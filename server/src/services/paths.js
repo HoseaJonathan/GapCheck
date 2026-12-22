@@ -22,7 +22,7 @@ async function requireUser(userId) {
 /**
  * Access to a path (spec A5b): the learner's own level is `current`, levels
  * below it are `review` (open, so a past level can be revisited), levels above
- * are `locked`. A learner with no level yet has every path locked.
+ * are `preview` (overview only). A learner with no level yet previews every path.
  * The admin (dev/demo only) reaches every path; only the effective one (the
  * simulated level when the simulator is on) reads `current`.
  */
@@ -31,7 +31,7 @@ function accessFor(user, level) {
   return pathAccess(user.level, level);
 }
 
-/** The three landing cards with the caller's lock state. */
+/** The three landing cards with the caller's access state. */
 export async function listPaths(userId) {
   const user = await requireUser(userId);
   const [paths, modules] = await Promise.all([
@@ -54,7 +54,7 @@ export async function listPaths(userId) {
       estimated_minutes: minutes(mods),
       access,
       current: access === 'current',
-      locked: access === 'locked',
+      locked: access === 'preview',
     }];
   });
 }
@@ -62,14 +62,15 @@ export async function listPaths(userId) {
 /**
  * The overview shown before a path's first module: what it covers, its steps
  * with their modules and the caller's status, and every source the modules
- * cite. 404 for an unknown level, 403 when the path is locked for the caller.
+ * cite. Readable for every level, including a preview path, whose modules come
+ * back locked. 404 for an unknown level.
  */
 export async function getPathOverview(userId, level) {
   if (!LEVELS.includes(level)) throw new HttpError(404, 'unknown_path');
   const user = await requireUser(userId);
   const path = await LearningPath.findOne({ level }).lean();
   if (!path) throw new HttpError(404, 'unknown_path');
-  if (accessFor(user, level) === 'locked') throw new HttpError(403, 'path_locked');
+  const access = accessFor(user, level);
 
   const modules = await Module.find({ path_id: path._id }).select(`${OUTLINE} references`).sort({ order: 1 }).lean();
   const statuses = await moduleStatuses(userId, modules);
@@ -92,6 +93,7 @@ export async function getPathOverview(userId, level) {
     path: {
       order: LEVELS.indexOf(level) + 1,
       level,
+      access,
       title: path.title,
       description: path.description ?? '',
       overview: path.overview ?? '',

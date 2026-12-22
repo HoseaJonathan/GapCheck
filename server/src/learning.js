@@ -16,14 +16,15 @@ export const LEVELS = ['new', 'beginner', 'intermediate'];
  * What access a learner has to a path (spec A5b).
  *   current — their own level, gated sequentially by `requires`
  *   review  — below their level: already passed, so open for revisiting
- *   locked  — above their level, or they have no level yet
+ *   preview — above their level, or they have no level yet: the path overview
+ *             is readable, its modules cannot be opened or started
  */
 export function pathAccess(userLevel, pathLevel) {
   const mine = LEVELS.indexOf(userLevel);
   const theirs = LEVELS.indexOf(pathLevel);
-  if (mine < 0 || theirs < 0) return 'locked';
+  if (mine < 0 || theirs < 0) return 'preview';
   if (theirs < mine) return 'review';
-  return theirs === mine ? 'current' : 'locked';
+  return theirs === mine ? 'current' : 'preview';
 }
 
 const round2 = (n) => Number(n.toFixed(2));
@@ -52,6 +53,22 @@ export function lockStates(modules, progress, { open = false } = {}) {
     });
   }
   return locks;
+}
+
+/**
+ * Every module of a preview path is locked, whatever the progress rows say.
+ * The rule tells the client what would open it: the first diagnostic for a
+ * learner without a level, otherwise a reassessment that reaches this level.
+ */
+export function previewLocks(modules, userLevel, pathLevel) {
+  const lock = LEVELS.includes(userLevel)
+    ? {
+        locked: true,
+        unlock_rule: 'level',
+        unlock_hint: `Terbuka setelah asesmen menempatkan kamu di level ${pathLevel[0].toUpperCase()}${pathLevel.slice(1)}`,
+      }
+    : { locked: true, unlock_rule: 'diagnostic', unlock_hint: 'Kerjakan asesmen diagnostik untuk memulai modul ini' };
+  return new Map(modules.map((m) => [String(m._id), lock]));
 }
 
 /** First module (by order) that is open and not yet completed, or null. */

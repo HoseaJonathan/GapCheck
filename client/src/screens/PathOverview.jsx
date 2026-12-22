@@ -17,7 +17,7 @@ function ModuleState({ module: m }) {
 }
 
 /** One step of the path: its lessons, and how many of them are done. */
-function StepCard({ step: s, index }) {
+function StepCard({ step: s, index, preview }) {
   const { t } = useI18n();
   const done = s.modules.filter((m) => m.state === 'completed').length;
   const allDone = s.modules.length > 0 && done === s.modules.length;
@@ -29,8 +29,9 @@ function StepCard({ step: s, index }) {
           <div className="step-card__eyebrow">{t('path.step')} {pad2(index + 1)}</div>
           <h3 className="step-card__title">{s.title}</h3>
         </div>
-        <div className="step-card__count">{done}/{s.modules.length}</div>
-        {s.reason && <p className="step-card__reason">{s.reason}</p>}
+        <div className="step-card__count">{preview ? t('mod.modules', { n: s.modules.length }) : `${done}/${s.modules.length}`}</div>
+        {/* Reasons speak about diagnostic results, which do not apply to a preview. */}
+        {!preview && s.reason && <p className="step-card__reason">{s.reason}</p>}
       </div>
 
       <div className="step-card__modules">
@@ -57,13 +58,15 @@ function StepCard({ step: s, index }) {
         })}
       </div>
 
-      <div className="step-card__foot">
-        <div className="path-progress__row" style={{ marginBottom: 'var(--space-2)' }}>
-          <span className="path-progress__label">{t('path.stepProgress')}</span>
-          <span className="path-progress__value">{t('path.ofCount', { done, total: s.modules.length })}</span>
+      {!preview && (
+        <div className="step-card__foot">
+          <div className="path-progress__row" style={{ marginBottom: 'var(--space-2)' }}>
+            <span className="path-progress__label">{t('path.stepProgress')}</span>
+            <span className="path-progress__value">{t('path.ofCount', { done, total: s.modules.length })}</span>
+          </div>
+          <Bar value={s.modules.length ? (done / s.modules.length) * 100 : 0} />
         </div>
-        <Bar value={s.modules.length ? (done / s.modules.length) * 100 : 0} />
-      </div>
+      )}
     </section>
   );
 }
@@ -75,16 +78,11 @@ export default function PathOverview() {
   const { data, loading, error } = useApi(() => api.path(level), [level]);
   if (loading) return <Loading />;
   if (error) {
-    const locked = error.status === 403;
     return (
       <div className="page">
         <Link to="/modules" className="crumb">{t('path.all')}</Link>
-        <h1>{locked ? t('path.lockedTitle') : t('path.notFound')}</h1>
-        <p style={{ marginTop: 'var(--space-4)' }}>
-          {locked
-            ? t('path.lockedText')
-            : t('path.notFoundText')}
-        </p>
+        <h1>{t('path.notFound')}</h1>
+        <p style={{ marginTop: 'var(--space-4)' }}>{t('path.notFoundText')}</p>
       </div>
     );
   }
@@ -93,6 +91,8 @@ export default function PathOverview() {
   const modules = p.steps.flatMap((s) => s.modules);
   const done = modules.filter((m) => m.state === 'completed').length;
   const percent = p.module_count ? Math.round((done / p.module_count) * 100) : 0;
+  const preview = p.access === 'preview';
+  const needsDiagnostic = modules[0]?.unlock_rule === 'diagnostic';
 
   return (
     <div className="page">
@@ -104,7 +104,14 @@ export default function PathOverview() {
         <p className="path-hero__lead">{p.overview || p.description}</p>
 
         <div className="path-hero__actions">
-          {next ? (
+          {preview ? (
+            <>
+              <span className="callout">
+                {needsDiagnostic ? t('mod.preview.none') : t('mod.preview.above', { level: LEVEL_LABEL[p.level] })}
+              </span>
+              {needsDiagnostic && <Link className="btn btn--lg" to="/assessment">{t('mod.startDiagnostic')}</Link>}
+            </>
+          ) : next ? (
             <>
               <Link className="btn btn--lg" to={`/modules/${next._id}`}>
                 {next.started ? t('path.continue', { n: pad2(next.order) }) : t('path.begin', { n: pad2(next.order) })}
@@ -116,13 +123,15 @@ export default function PathOverview() {
           )}
         </div>
 
-        <div className="path-progress">
-          <div className="path-progress__row">
-            <span className="path-progress__label">{t('path.progress')}</span>
-            <span className="path-progress__value">{t('path.progressValue', { done, total: p.module_count, pct: percent })}</span>
+        {!preview && (
+          <div className="path-progress">
+            <div className="path-progress__row">
+              <span className="path-progress__label">{t('path.progress')}</span>
+              <span className="path-progress__value">{t('path.progressValue', { done, total: p.module_count, pct: percent })}</span>
+            </div>
+            <Bar value={percent} />
           </div>
-          <Bar value={percent} />
-        </div>
+        )}
 
         <div className="statline">
           <div className="statline__item">
@@ -154,7 +163,7 @@ export default function PathOverview() {
       <section className="section">
         <h2 className="section-title" style={{ marginBottom: 'var(--space-4)' }}>{t('path.stepsTitle')}</h2>
         <div className="steps">
-          {p.steps.map((s, i) => <StepCard key={s.topic ?? 'extra'} step={s} index={i} />)}
+          {p.steps.map((s, i) => <StepCard key={s.topic ?? 'extra'} step={s} index={i} preview={preview} />)}
         </div>
       </section>
 

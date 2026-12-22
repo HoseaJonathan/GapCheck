@@ -156,7 +156,13 @@ A5; ia membatasi ruang lingkupnya. Rumusan A5 "modul terbuka kalau prasyaratnya
   |---|---|---|
   | `current` | level pengguna | gating berurutan A5 berlaku penuh |
   | `review` | level di bawah pengguna | terbuka seluruhnya, tidak ada modul terkunci |
-  | `locked` | level di atas pengguna, atau pengguna belum punya level | `GET /paths/:level` ditolak 403 `path_locked` |
+  | `preview` | level di atas pengguna, atau pengguna belum punya level | ikhtisar jalur bisa dibaca; semua modulnya terkunci (tanpa materi dan kuis, `start` dan percobaan kuis ditolak 403 `module_locked`) |
+
+- **Mengapa `preview`, bukan ditutup total.** Pengguna bisa melihat isi
+  jalur berikutnya sebagai tujuan belajar, dan pengguna yang belum diagnostik
+  bisa tahu apa yang dinilai, tanpa membuka materi di luar levelnya. Teks
+  alasan per langkah (`steps.reason`) disembunyikan pada pratinjau karena
+  berbicara tentang hasil diagnostik.
 
 - **Di mana pengecualiannya tinggal.** Di dalam `moduleStatuses`
   (`server/src/services/progression.js`), bukan di tiap pemanggil. Daftar modul,
@@ -476,14 +482,15 @@ Belum ada di mockup Figma maupun BAB 3; keduanya perlu ditambahkan.
 
 - **Landing `/modules`.** Tiga kartu berurutan: 01 New, 02 Beginner,
   03 Intermediate. Setiap kartu memuat judul jalur, deskripsi singkat, jumlah
-  modul, perkiraan waktu, dan tombol *Baca selengkapnya*. Hanya jalur sesuai
-  `users.level` yang terbuka; jalur lain, termasuk level di bawahnya,
-  ditampilkan abu-abu dan terkunci. Pengguna tanpa level (belum diagnostik)
-  melihat semua kartu terkunci dan diarahkan ke asesmen diagnostik.
+  modul, perkiraan waktu, dan tombol *Baca selengkapnya*. Ketiga kartu bisa
+  dibuka dan dibedakan per level (gradasi hijau dan indikator 1–3 bar); status
+  aksesnya mengikuti A5b. Pengguna tanpa level (belum diagnostik) melihat semua
+  kartu sebagai pratinjau dan diarahkan ke asesmen diagnostik.
 - **Ikhtisar jalur `/paths/:level`.** Ditampilkan sebelum masuk ke modul 01:
   uraian jalur, capaian belajar, rentang tingkat Bloom, langkah beserta modul
   dan statusnya, tombol mulai/lanjutkan, serta gabungan sumber materi seluruh
-  modul jalur itu. Jalur yang terkunci menghasilkan 403 (`path_locked`).
+  modul jalur itu. Jalur pratinjau tetap bisa dibaca, tanpa tombol mulai dan
+  tanpa progres.
 - **Endpoint baru** (tambahkan ke diagram sequence): `GET /paths` dan
   `GET /paths/:level`, keduanya memverifikasi JWT lebih dulu.
 

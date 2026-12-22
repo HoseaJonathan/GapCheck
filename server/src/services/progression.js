@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 
 import { HttpError } from '../errors.js';
-import { lockStates, pathAccess, retakeEligibility } from '../learning.js';
+import { lockStates, pathAccess, previewLocks, retakeEligibility } from '../learning.js';
 import AssessmentSession from '../models/AssessmentSession.js';
 import LearningPath from '../models/LearningPath.js';
 import Module from '../models/Module.js';
@@ -37,22 +37,23 @@ async function quizSummaries(userId, modules) {
 const NO_ATTEMPTS = { attempts: 0, best_score: null, passed: false };
 
 /**
- * True when these modules belong to a path below the learner's level, which
- * spec A5b opens for revisiting. Decided here rather than at each call site:
+ * The caller's access to the path these modules belong to (spec A5b), with the
+ * two levels it was decided from. Read here rather than at each call site:
  * list, detail, start and quiz all read module state through moduleStatuses,
- * so one check cannot be forgotten by one of them.
- * Fails closed — an unknown user, level or path keeps the normal gating.
+ * so one check cannot be forgotten by one of them. An unknown user or path
+ * yields a null access, which keeps the normal gating.
  */
-async function isReviewPath(userId, modules) {
+async function pathStanding(userId, modules) {
+  const none = { access: null };
   const pathId = modules[0]?.path_id;
-  if (!pathId) return false;
+  if (!pathId) return none;
   const [user, path] = await Promise.all([
     User.findById(userId).select('level simulated_level role').lean(),
     LearningPath.findById(pathId).select('level').lean(),
   ]);
+  if (!user || !path?.level) return none;
   const level = effectiveLevel(user);
-  if (!level || !path?.level) return false;
-  return pathAccess(level, path.level) === 'review';
+  return { access: pathAccess(level, path.level), userLevel: level, pathLevel: path.level };
 }
 
 /**
@@ -63,10 +64,12 @@ async function isReviewPath(userId, modules) {
 export async function moduleStatuses(userId, modules) {
   // aggregate() does not cast like find() does, so the id is cast here.
   const uid = new mongoose.Types.ObjectId(String(userId));
-  const [progress, quizzes, admin, reviewing] = await Promise.all([
-    progressMap(uid, modules), quizSummaries(uid, modules), isAdmin(uid), isReviewPath(uid, modules),
+  const [progress, quizzes, admin, { access, userLevel, pathLevel }] = await Promise.all([
+    progressMap(uid, modules), quizSummaries(uid, modules), isAdmin(uid), pathStanding(uid, modules),
   ]);
-  const locks = lockStates(modules, progress, { open: admin || reviewing });
+  const locks = !admin && access === 'preview'
+    ? previewLocks(modules, userLevel, pathLevel)
+    : lockStates(modules, progress, { open: admin || access === 'review' });
   return new Map(modules.map((m) => {
     const id = String(m._id);
     const row = progress.get(id);

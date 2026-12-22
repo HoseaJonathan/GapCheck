@@ -16,7 +16,7 @@ function intro(paths, t) {
   return t('mod.intro.placed', { level: LEVEL_LABEL[current.level], n: pad2(current.order) });
 }
 
-/** /modules: the three level paths as cards, each in one of three access states (spec A5b). */
+/** /modules: the three level paths as cards, each in one of three access states (spec A5b). All three open. */
 export default function ModuleLanding() {
   const { t } = useI18n();
   const { data, loading, error } = useApi(() => api.paths(), []);
@@ -33,7 +33,7 @@ export default function ModuleLanding() {
       {noLevel && <Link className="btn" to="/assessment">{t('mod.startDiagnostic')}</Link>}
 
       <div className="paths">
-        {paths.map((p) => <PathCard key={p.level} path={p} />)}
+        {paths.map((p) => <PathCard key={p.level} path={p} noLevel={noLevel} />)}
       </div>
     </div>
   );
@@ -43,20 +43,23 @@ export default function ModuleLanding() {
 const STATE = {
   current: { note: null, aria: '', cta: 'mod.cta.read' },
   review: { note: 'mod.state.review', aria: 'mod.aria.review', cta: 'mod.cta.repeat' },
-  locked: { note: 'mod.state.locked', aria: 'mod.aria.locked', cta: 'mod.cta.read' },
+  preview: { note: 'mod.state.preview', aria: 'mod.aria.preview', cta: 'mod.cta.preview' },
 };
 
-function PathCard({ path: p }) {
+function PathCard({ path: p, noLevel }) {
   const { t } = useI18n();
-  // `access` is the single source of truth; `current`/`locked` remain for older callers.
-  const access = p.access ?? (p.current ? 'current' : p.locked ? 'locked' : 'review');
-  const state = STATE[access] ?? STATE.locked;
+  const { access } = p;
+  const state = STATE[access] ?? STATE.preview;
   const cls = `path-card path-card--${p.level} is-${access}`;
   return (
     <section className={cls} aria-label={`${t('mod.pathAria', { n: pad2(p.order), level: LEVEL_LABEL[p.level] })}${state.aria ? t(state.aria) : ''}`}>
       <div className="path-card__head">
         <div className="path-card__num">{pad2(p.order)}</div>
         <div className="path-card__level">{LEVEL_LABEL[p.level]}</div>
+        {/* One, two or three bars: the level is readable without relying on colour. */}
+        <div className="path-card__meter" aria-hidden="true">
+          {[1, 2, 3].map((n) => <i key={n} className={n <= p.order ? 'is-on' : undefined} />)}
+        </div>
         {access === 'current' && <span className="path-card__here">{t('mod.here')}</span>}
       </div>
       <div className="path-card__body">
@@ -67,6 +70,11 @@ function PathCard({ path: p }) {
         )}
         <h2>{p.title}</h2>
         <p>{p.description}</p>
+        {access === 'preview' && (
+          <div className="callout path-card__notice">
+            {noLevel ? t('mod.preview.none') : t('mod.preview.above', { level: LEVEL_LABEL[p.level] })}
+          </div>
+        )}
         {p.steps?.length > 0 && (
           <div>
             <div className="path-card__meta" style={{ marginTop: 'var(--space-2)' }}>{t('mod.learn')}</div>
@@ -82,11 +90,7 @@ function PathCard({ path: p }) {
         )}
         <div className="path-card__foot">
           <div className="path-card__meta">{t('mod.modules', { n: p.module_count })} · {t('mod.hours', { n: hours(p.estimated_minutes) })}</div>
-          {access === 'locked' ? (
-            <button type="button" className="btn" disabled>{t(state.cta)}</button>
-          ) : (
-            <Link className="btn" to={`/paths/${p.level}`}>{t(state.cta)}</Link>
-          )}
+          <Link className={access === 'preview' ? 'btn btn--ghost' : 'btn'} to={`/paths/${p.level}`}>{t(state.cta)}</Link>
         </div>
       </div>
     </section>

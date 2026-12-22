@@ -8,12 +8,19 @@ import Module from '../models/Module.js';
 import Progress from '../models/Progress.js';
 import QuizAttempt from '../models/QuizAttempt.js';
 import User from '../models/User.js';
+import { createSession } from '../services/tokens.js';
 import { seed } from '../seed/seed.js';
 import { setupTestDb, login } from './helpers.js';
 
 const { app } = setupTestDb(seed);
 
 const auth = (token) => ({ Authorization: `Bearer ${token}` });
+
+/** A throwaway user already placed at `level`, with no progress. */
+async function placedUser(name, level) {
+  const user = await User.create({ username: name, email: `${name}@gapcheck.test`, password_hash: 'x', level });
+  return (await createSession(user._id)).accessToken;
+}
 
 // Keys and explanations may only ever appear in the review of a passing attempt.
 const assertNoKeys = (body) => {
@@ -133,11 +140,17 @@ describe('modules', () => {
     assert.equal(locked.body.reason, 'module_locked');
     assert.equal(await Progress.countDocuments({ module_id: beginner[3]._id }), 0);
 
-    // nadia has no progress at all; module 1 has no prerequisite, so it is open for her.
-    const first = await start(nadia, beginner[1]._id);
+    // nadia has not taken the diagnostic, so even a module without a prerequisite is closed to her.
+    const untested = await start(nadia, beginner[1]._id);
+    assert.equal(untested.status, 403);
+    assert.equal(untested.body.reason, 'module_locked');
+
+    // A placed learner with no progress at all: module 1 has no prerequisite, so it is open.
+    const fresh = await placedUser('fresh-beginner', 'beginner');
+    const first = await start(fresh, beginner[1]._id);
     assert.equal(first.status, 200);
     assert.deepEqual(first.body, { state: 'in_progress', progress_percent: 50 });
-    const again = await start(nadia, beginner[1]._id);
+    const again = await start(fresh, beginner[1]._id);
     assert.deepEqual(again.body, { state: 'in_progress', progress_percent: 50 });
 
     const completed = await start(hosea, beginner[1]._id);
@@ -148,7 +161,8 @@ describe('modules', () => {
   it('two concurrent first starts leave one progress row', async () => {
     const path = await LearningPath.findOne({ level: 'new' }).lean();
     const firstNew = await Module.findOne({ path_id: path._id, requires: null }).lean();
-    const [a, b] = await Promise.all([start(nadia, firstNew._id), start(nadia, firstNew._id)]);
+    const fresh = await placedUser('fresh-new', 'new');
+    const [a, b] = await Promise.all([start(fresh, firstNew._id), start(fresh, firstNew._id)]);
     assert.equal(a.status, 200);
     assert.equal(b.status, 200);
     assert.deepEqual(a.body, { state: 'in_progress', progress_percent: 50 });

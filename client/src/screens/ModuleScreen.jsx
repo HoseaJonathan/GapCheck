@@ -7,6 +7,8 @@ import { useI18n } from '../i18n/index.jsx';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const isModuleLocked = (e) => e?.status === 403 && e.body?.reason === 'module_locked';
+/** Locked because the whole path is preview only, not by the previous module's quiz. */
+const isPreviewLock = (m) => m.unlock_rule === 'diagnostic' || m.unlock_rule === 'level';
 
 /** /modules/:id — the material. The questions live at /modules/:id/quiz. */
 export default function ModuleScreen() {
@@ -57,7 +59,7 @@ function ModuleView({ id }) {
                 <span className="module-nav__num">{pad2(s.order)}</span>
                 {s.locked ? <span>{s.title}</span> : <Link to={`/modules/${s._id}`}>{s.title}</Link>}
                 {s.state === 'completed' && <span className="state state--done">{t('state.done')}</span>}
-                {s.locked && <span className="module-nav__hint">{s.unlock_hint}</span>}
+                {s.locked && !isPreviewLock(s) && <span className="module-nav__hint">{s.unlock_hint}</span>}
               </li>
             );
           })}
@@ -130,9 +132,11 @@ function LockedNotice({ module: m }) {
       <div className="eyebrow">{t('modv.module')} {pad2(m.order)} · {t('modv.lockedWord')}</div>
       <h1 className="module-body__title">{m.title}</h1>
       <div className="callout" style={{ marginTop: 'var(--space-5)' }}>{m.unlock_hint}</div>
-      {target && (
+      {(m.unlock_rule === 'diagnostic' || target) && (
         <div style={{ marginTop: 'var(--space-5)' }}>
-          <Link className="btn" to={`/modules/${target._id}`}>{t('modv.toOpen')}</Link>
+          {m.unlock_rule === 'diagnostic'
+            ? <Link className="btn" to="/assessment">{t('mod.startDiagnostic')}</Link>
+            : <Link className="btn" to={`/modules/${target._id}`}>{t('modv.toOpen')}</Link>}
         </div>
       )}
     </article>

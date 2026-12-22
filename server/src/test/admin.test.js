@@ -84,8 +84,8 @@ describe('admin (dev/demo account)', () => {
       assert.deepEqual(overview.path_steps.map((s) => s.topic), beginner.steps.map((s) => s.topic));
       const me = (await request(app).get('/me').set(auth(hosea))).body;
       assert.equal(me.simulated_level, null);
-      // And the intermediate path stays locked for them.
-      assert.equal((await request(app).get('/paths/intermediate').set(auth(hosea))).status, 403);
+      // And the intermediate path stays preview only for them.
+      assert.equal((await request(app).get('/paths/intermediate').set(auth(hosea))).body.path.access, 'preview');
     } finally {
       await User.updateOne({ email: 'hosea@gapcheck.test' }, { $set: { simulated_level: null } });
     }

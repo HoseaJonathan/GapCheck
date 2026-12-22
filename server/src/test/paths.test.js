@@ -34,10 +34,10 @@ describe('learning paths (Modules landing and path overview)', () => {
     ]);
   });
 
-  it('own level is current, lower levels are review, higher levels stay locked', async () => {
+  it('own level is current, lower levels are review, higher levels are preview', async () => {
     const paths = await list(hosea);
     assert.deepEqual(paths.map((p) => [p.level, p.access]), [
-      ['new', 'review'], ['beginner', 'current'], ['intermediate', 'locked'],
+      ['new', 'review'], ['beginner', 'current'], ['intermediate', 'preview'],
     ]);
     // The old booleans still describe the same three states for existing callers.
     assert.deepEqual(paths.map((p) => [p.locked, p.current]), [
@@ -45,8 +45,8 @@ describe('learning paths (Modules landing and path overview)', () => {
     ]);
   });
 
-  it('a learner without a level has every path locked; the admin has every path open', async () => {
-    assert.ok((await list(nadia)).every((p) => p.locked && !p.current));
+  it('a learner without a level previews every path; the admin has every path open', async () => {
+    assert.ok((await list(nadia)).every((p) => p.access === 'preview' && p.locked && !p.current));
     assert.ok((await list(admin)).every((p) => !p.locked));
   });
 
@@ -82,12 +82,30 @@ describe('learning paths (Modules landing and path overview)', () => {
     assert.deepEqual([res.body.next_module.order, res.body.next_module.started], [1, false]);
   });
 
-  it('403 for a locked path, 404 for an unknown level, 401 without a token', async () => {
-    // 'new' is below hosea's level and therefore open now; 'intermediate' is above it.
-    const locked = await overview(hosea, 'intermediate');
-    assert.equal(locked.status, 403);
-    assert.equal(locked.body.reason, 'path_locked');
-    assert.equal((await overview(nadia, 'beginner')).status, 403);
+  it('a higher path can be read but none of its modules can be opened, started or quizzed', async () => {
+    for (const [token, level, rule] of [[hosea, 'intermediate', 'level'], [nadia, 'new', 'diagnostic'], [nadia, 'beginner', 'diagnostic']]) {
+      const res = await overview(token, level);
+      assert.equal(res.status, 200);
+      assert.equal(res.body.path.access, 'preview');
+      assert.equal(res.body.next_module, null);
+      const modules = res.body.path.steps.flatMap((s) => s.modules);
+      assert.ok(modules.length > 0);
+      assert.ok(modules.every((m) => m.locked && m.unlock_rule === rule && m.unlock_hint));
+
+      // The first module has no prerequisite, so only the preview rule keeps it closed.
+      const first = modules.find((m) => m.order === 1);
+      const opened = await request(app).get(`/modules/${first._id}`).set(auth(token));
+      assert.equal(opened.status, 200);
+      for (const field of ['body', 'quiz', 'references']) assert.equal(field in opened.body.module, false, field);
+      for (const url of [`/modules/${first._id}/start`, `/modules/${first._id}/quiz/attempts`]) {
+        const refused = await request(app).post(url).set(auth(token)).send({ answers: [] });
+        assert.equal(refused.status, 403, url);
+        assert.equal(refused.body.reason, 'module_locked');
+      }
+    }
+  });
+
+  it('404 for an unknown level, 401 without a token', async () => {
     const unknown = await overview(hosea, 'expert');
     assert.equal(unknown.status, 404);
     assert.equal(unknown.body.reason, 'unknown_path');
