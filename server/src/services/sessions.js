@@ -1,6 +1,7 @@
 import { JUDGE0_LANGUAGE_ID, SESSION_DURATION_SECONDS } from '../config.js';
 import { HttpError } from '../errors.js';
-import { bestSubmissions } from '../analytics.js';
+import { countedSubmissions } from '../analytics.js';
+import { nextLevel, passesExam } from '../learning.js';
 import { classify, scoreSubmission } from '../scoring.js';
 import { judgeRef, JudgeUnavailableError } from '../judge/index.js';
 import AssessmentSession from '../models/AssessmentSession.js';
@@ -171,8 +172,21 @@ export async function finishSession(session, now = new Date()) {
     Question.find({ _id: { $in: session.question_ids } }).select('+correct_answer').lean(),
     Submission.find({ session_id: session._id }).lean(),
   ]);
-  const score = classify(bestSubmissions(subs), questions);
+  const score = classify(countedSubmissions(session, questions, subs), questions);
   const elapsed = Math.floor((now - new Date(session.started_at)) / 1000);
+  const result = { earned: score.earnedPoints, possible: score.possiblePoints, percentage: score.percentage, level: score.level };
+
+  // An exam is passed or failed; the diagnostic bands do not apply to it.
+  let promotion = null;
+  if (session.kind === 'final') {
+    result.passed = passesExam(score.earnedPoints, score.possiblePoints);
+    const { level } = await User.findById(session.user_id).select('level').lean();
+    // Only the exam of the learner's own level moves them, so a level never goes
+    // down and an admin sitting a simulated level's exam keeps their own.
+    const next = nextLevel(session.exam_level);
+    if (result.passed && next && level === session.exam_level) promotion = next;
+    result.level = promotion ?? level;
+  }
 
   // Conditional on in_progress so two finishes racing each other cannot both write a result.
   const finished = await AssessmentSession.findOneAndUpdate(
@@ -182,12 +196,18 @@ export async function finishSession(session, now = new Date()) {
         status: 'finished',
         finished_at: now,
         elapsed_seconds: Math.min(elapsed, SESSION_DURATION_SECONDS),
-        result: { earned: score.earnedPoints, possible: score.possiblePoints, percentage: score.percentage, level: score.level },
+        result,
       },
     },
     { new: true },
   );
   if (!finished) throw new HttpError(409, 'session_finished');
+
+  if (finished.kind === 'final') {
+    // Conditional on the old level, so the step up happens at most once.
+    if (promotion) await User.updateOne({ _id: finished.user_id, level: finished.exam_level }, { $set: { level: promotion } });
+    return finished;
+  }
 
   const userUpdate = { level: score.level };
   if (finished.kind === 'diagnostic') userUpdate.diagnostic_status = true;

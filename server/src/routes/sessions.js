@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { HttpError } from '../errors.js';
 import { requireAuth } from '../middleware/auth.js';
 import AssessmentSession from '../models/AssessmentSession.js';
+import { getExamResult } from '../services/exam.js';
 import { expireIfDue, finishSession, startSession } from '../services/sessions.js';
 
 const router = Router();
@@ -23,6 +24,10 @@ router.post('/sessions/:id/finish', requireAuth, async (req, res) => {
   // An overdue session is finished at its deadline; the learner still gets the result, not an error.
   if (await expireIfDue(session)) return res.json(await AssessmentSession.findById(session._id));
   res.json(await finishSession(session));
+});
+
+router.get('/sessions/:id/result', requireAuth, async (req, res) => {
+  res.json({ exam: await getExamResult(req.user.sub, req.params.id) });
 });
 
 export default router;
