@@ -4,5 +4,6 @@
  * item or a module code example.
  */
 import { newExam } from './new.js';
+import { beginnerExam } from './beginner.js';
 
-export const examQuestions = [...newExam];
+export const examQuestions = [...newExam, ...beginnerExam];

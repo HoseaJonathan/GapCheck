@@ -14,6 +14,7 @@ import { modulesByLevel } from '../seed/data/modules.js';
 import { paths } from '../seed/data/paths.js';
 import { hash } from '../../../client/src/i18n/content.js';
 import { en as enNew } from '../../../client/src/i18n/content/exam-new.js';
+import { en as enBeginner } from '../../../client/src/i18n/content/exam-beginner.js';
 import { examMcqIds, listExam, listPublished } from '../services/questions.js';
 import { setupTestDb, login } from './helpers.js';
 
@@ -54,8 +55,8 @@ describe('exam bank', () => {
 
 // What each finished exam must hold: [multiple choice, coding, total points].
 const EXPECT = { new: [12, 6, 240], beginner: [18, 6, 360], intermediate: [14, 6, 320] };
-const READY = ['new'];
-const english = { ...enNew };
+const READY = ['new', 'beginner'];
+const english = { ...enNew, ...enBeginner };
 
 describe('exam content', () => {
   for (const level of READY) {
