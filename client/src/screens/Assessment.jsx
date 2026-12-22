@@ -6,13 +6,57 @@ import LanguageSwitch from '../components/LanguageSwitch.jsx';
 import { useI18n } from '../i18n/index.jsx';
 
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
 
+/** The bare header of the screens shown before a session: no shell, a way back, the language switch. */
+function FocusedPage({ children }) {
+  const { t } = useI18n();
+  return (
+    <div className="assess">
+      <header className="assess__head">
+        <div className="wordmark"><span className="wordmark__mark" />gapcheck</div>
+        <span style={{ marginLeft: 'auto' }}><LanguageSwitch /></span>
+        <Link className="btn btn--ghost" to="/overview">{t('assess.backToOverview')}</Link>
+      </header>
+      <div className="page">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Opening a session starts a 60-minute timer on the server, so a final exam waits
+ * for an explicit Start. The diagnostic opens straight away, as before.
+ */
 export default function Assessment() {
+  const { t } = useI18n();
+  const { data, loading, error } = useApi(() => api.overview(), []);
+  const [started, setStarted] = useState(false);
+
+  if (loading) return <Loading />;
+  if (error) return <FocusedPage><p>{t('exam.loadError')}</p></FocusedPage>;
+
+  const isExam = data.retake?.allowed && data.retake.kind === 'final';
+  if (!isExam || started) return <Runner />;
+
+  return (
+    <FocusedPage>
+      <h1>{t('exam.intro.title', { level: cap(data.exam?.level) })}</h1>
+      <ul className="stack" style={{ marginTop: 16, paddingLeft: 18 }}>
+        {['time', 'pass', 'mcq', 'retake'].map((key) => <li key={key}>{t(`exam.intro.${key}`)}</li>)}
+      </ul>
+      <div style={{ marginTop: 24 }}><button className="btn" onClick={() => setStarted(true)}>{t('exam.intro.start')}</button></div>
+    </FocusedPage>
+  );
+}
+
+function Runner() {
   const navigate = useNavigate();
   const { t, tc } = useI18n();
   // POST /sessions resumes the open session, so a refresh keeps the timer.
   const { data, loading, error } = useApi(() => api.startSession(), []);
   const [choice, setChoice] = useState(null);
+  // Exam multiple choice: the answer the server has for each question, so going back shows it.
+  const picks = useRef(new Map());
   const finishing = useRef(false);
   const [index, setIndex] = useState(0);
   const [code, setCode] = useState('');
@@ -27,6 +71,8 @@ export default function Assessment() {
   const questions = useMemo(() => data?.questions ?? [], [data]);
   const q = questions[index];
   const sessionId = data?.session?._id;
+  const isExam = data?.session?.kind === 'final';
+  const resultPath = isExam ? `/exam/${sessionId}` : '/result';
 
   // The submit being graded right now: finishing waits for it, so an answer sent before the
   // deadline is stored before the session is scored (the server rejects it once finished).
@@ -38,7 +84,7 @@ export default function Assessment() {
     finishing.current = true;
     try { await inFlight.current; } catch { /* its own handler already reported it */ }
     try { await api.finishSession(sessionId); } catch { /* already finished or expired: the result page decides */ }
-    navigate('/result');
+    navigate(resultPath);
   };
 
   useEffect(() => { if (data) setLeft(data.remaining_seconds); }, [data]);
@@ -49,8 +95,9 @@ export default function Assessment() {
   }, [data]);
   useEffect(() => { if (left !== null && left <= 0) finish(); }, [left]);
   useEffect(() => {
-    if (q) { setCode(q.base_code || ''); setChoice(null); setDirty(false); setRun(null); setJudgeDown(false); }
-  }, [q]);
+    if (q) { setCode(q.base_code || ''); setChoice(picks.current.get(q._id) ?? null); setDirty(false); setRun(null); setJudgeDown(false); }
+    // Keyed by id: switching language makes a new question object, which must not wipe typed code.
+  }, [q?._id]);
 
   if (error?.status === 403 && error.body?.reason === 'retake_locked') {
     return (
@@ -60,6 +107,8 @@ export default function Assessment() {
       </div>
     );
   }
+  if (error?.body?.reason === 'exam_unavailable') return <FocusedPage><p>{t('exam.unavailable')}</p></FocusedPage>;
+  if (error) return <FocusedPage><p>{t('exam.loadError')}</p></FocusedPage>;
   if (loading || !q) return <Loading />;
 
   const isMcq = q.type === 'mcq';
@@ -73,11 +122,12 @@ export default function Assessment() {
       inFlight.current = api.submit(isMcq ? { ...payload, answer: choice } : { ...payload, submitted_code: code });
       const res = await inFlight.current;
       setRun(res);
+      if (isExam && isMcq) picks.current.set(q._id, choice);
       setDirty(false);
       setJudgeDown(false);
       return true;
     } catch (e) {
-      if (e.status === 409) { navigate('/result'); return false; }
+      if (e.status === 409) { navigate(resultPath); return false; }
       if (e.status === 503 && e.body?.reason === 'judge_unavailable') { setJudgeDown(true); return false; }
       throw e;
     } finally {
@@ -98,7 +148,9 @@ export default function Assessment() {
     <div className="assess">
       <header className="assess__head">
         <div className="wordmark"><span className="wordmark__mark" />gapcheck</div>
-        <span className="label label--ink">{t('assess.diagnostic')}</span>
+        <span className="label label--ink">
+          {isExam ? t('assess.final', { level: data.session.exam_level.toUpperCase() }) : t('assess.diagnostic')}
+        </span>
         <span className="mono faint" style={{ fontSize: 'var(--text-sm)' }}>
           {String(index + 1).padStart(2, '0')} / {String(questions.length).padStart(2, '0')}
         </span>
@@ -140,7 +192,7 @@ export default function Assessment() {
           )}
 
           <div className="callout" style={{ marginTop: 20 }}>
-            {t('assess.hintOff')}
+            {isExam ? t('assess.examHint') : t('assess.hintOff')}
           </div>
         </div>
 
@@ -192,7 +244,7 @@ export default function Assessment() {
               <div className="case" role="alert" style={{ marginTop: 8, color: '#c9803f' }}>
                 {t('assess.judgeDown')}
               </div>
-            ) : runT && (
+            ) : runT?.verdict && (
               <>
                 <div className="case" style={{ marginTop: 8, color: runT.verdict === 'Accepted' ? 'var(--code-key)' : '#c9803f' }}>
                   {runT.verdict} · {runT.points_earned} {t('assess.pts').toLowerCase()} · {(runT.runtime_ms / 1000).toFixed(2)} s
@@ -206,9 +258,11 @@ export default function Assessment() {
 
       <footer className="assess__foot">
         <button className="btn btn--ghost" disabled={index === 0 || !!running} onClick={() => setIndex((i) => i - 1)}>{t('assess.previous')}</button>
-        <button className="btn btn--ghost" disabled={!!running} onClick={runTests}>
-          {running === 'run' ? t('assess.running') : t('assess.run')}
-        </button>
+        {!(isExam && isMcq) && (
+          <button className="btn btn--ghost" disabled={!!running} onClick={runTests}>
+            {running === 'run' ? t('assess.running') : t('assess.run')}
+          </button>
+        )}
         <button className="btn btn--ghost" style={{ marginLeft: 'auto' }} disabled={!!running} onClick={finish}>{t('assess.finish')}</button>
         {judgeDown && index < questions.length - 1 && (
           <button className="btn btn--ghost" disabled={!!running} onClick={skip}>{t('assess.skip')}</button>

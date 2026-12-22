@@ -93,6 +93,7 @@ export const api = {
   puzzle: () => request('/puzzle'),
   startSession: () => request('/sessions', { method: 'POST' }),
   finishSession: (id) => request(`/sessions/${id}/finish`, { method: 'POST' }),
+  examResult: (id) => request(`/sessions/${id}/result`),
   startModule: (id) => request(`/modules/${id}/start`, { method: 'POST' }),
   submitQuiz: (id, answers) => request(`/modules/${id}/quiz/attempts`, { method: 'POST', body: JSON.stringify({ answers }) }),
   quizAttempts: (id) => request(`/modules/${id}/quiz/attempts`),

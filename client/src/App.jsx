@@ -11,6 +11,7 @@ import ModuleQuiz from './screens/ModuleQuiz.jsx';
 import ModuleLanding from './screens/ModuleLanding.jsx';
 import PathOverview from './screens/PathOverview.jsx';
 import Assessment from './screens/Assessment.jsx';
+import ExamResult from './screens/ExamResult.jsx';
 import Puzzle from './screens/Puzzle.jsx';
 import UserSetting from './screens/UserSetting.jsx';
 
@@ -29,6 +30,7 @@ export default function App() {
         <Route element={<Shell />}>
           <Route path="/overview" element={<Overview />} />
           <Route path="/result" element={<Result />} />
+          <Route path="/exam/:id" element={<ExamResult />} />
           <Route path="/modules" element={<ModuleLanding />} />
           <Route path="/paths/:level" element={<PathOverview />} />
           <Route path="/modules/:id" element={<ModuleScreen />} />
