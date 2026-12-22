@@ -152,7 +152,11 @@ export async function recordSubmission(userId, body, now = new Date()) {
   // Its score is already fixed then, so storing this row would make Result and the gap analysis disagree.
   const current = await AssessmentSession.findById(session._id).select('status').lean();
   if (current?.status !== 'in_progress') throw new HttpError(409, 'session_finished');
-  return Submission.create(record);
+  const stored = await Submission.create(record);
+  if (!(question.type === 'mcq' && question.exam_level)) return stored;
+  // An exam can be retaken without limit, so no response may let the answer key be probed.
+  const { _id, question_id: qid, session_id: sid, answer: given, submitted_at } = stored;
+  return { _id, question_id: qid, session_id: sid, answer: given, submitted_at };
 }
 
 /**

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import Submission from '../models/Submission.js';
+import { examMcqIds } from '../services/questions.js';
 import { recordSubmission } from '../services/sessions.js';
 
 const router = Router();
@@ -15,7 +16,9 @@ router.post(['/submit', '/submissions'], requireAuth, async (req, res) => {
 
 router.get('/submissions', requireAuth, async (req, res) => {
   // _id breaks ties between submissions stored within the same millisecond.
-  const submissions = await Submission.find({ user_id: req.user.sub }).sort({ submitted_at: -1, _id: -1 }).lean();
+  // Exam multiple-choice rows carry a verdict, so they never leave the server.
+  const submissions = await Submission.find({ user_id: req.user.sub, question_id: { $nin: await examMcqIds() } })
+    .sort({ submitted_at: -1, _id: -1 }).lean();
   res.json({ submissions, verdicts: VERDICTS });
 });
 

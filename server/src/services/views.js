@@ -11,6 +11,7 @@ import { lockStates, nextModule } from '../learning.js';
 import { calloutModule, loadLatestAnalysis } from './analysis.js';
 import { OUTLINE, loadPath, progressMap, stepsWithCounts, withProgress } from './modules.js';
 import { retakeFor } from './progression.js';
+import { examMcqIds } from './questions.js';
 import { isAdminUser, levelsOf } from './admin.js';
 
 const INTERMEDIATE_THRESHOLD = THRESHOLDS.beginner + 1;
@@ -107,12 +108,14 @@ export async function getProgress(userId) {
   }
 
   const levels = levelsOf(user);
+  // Exam multiple-choice verdicts are never shown, not even folded into the acceptance rate.
+  const shown = { user_id: userId, question_id: { $nin: await examMcqIds() } };
   const [analysis, { modules }, verdicts, recent] = await Promise.all([
     loadLatestAnalysis(userId),
     loadPath(levels.effective),
-    Submission.find({ user_id: userId }).select('verdict').lean(),
+    Submission.find(shown).select('verdict').lean(),
     // _id breaks ties between submissions stored within the same millisecond.
-    Submission.find({ user_id: userId }).sort({ submitted_at: -1, _id: -1 }).limit(10)
+    Submission.find(shown).sort({ submitted_at: -1, _id: -1 }).limit(10)
       .populate('question_id', 'title difficulty').lean(),
   ]);
   const progress = await progressMap(userId, modules);
