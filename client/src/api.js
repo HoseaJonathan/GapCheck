@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from './i18n/index.jsx';
+import { addEnglish } from './i18n/content.js';
 
 const BASE = '/api';
 
@@ -52,7 +53,11 @@ async function request(path, options = {}) {
     if (res.status === 401 && currentUser) setUser(null, 'expired');
   }
   if (!res.ok) throw Object.assign(new Error(`${res.status}`), { status: res.status, body: await res.json().catch(() => ({})) });
-  return res.status === 204 ? null : res.json();
+  if (res.status === 204) return null;
+  const data = await res.json();
+  // Final exam English is not bundled; the responses that show exam text carry it.
+  if (data?.translations) addEnglish(data.translations);
+  return data;
 }
 
 export const api = {

@@ -39,6 +39,26 @@ for (const slug of SLUGS) {
   });
 }
 
+test('exam run-limited: running fixed batches does not pass every case', async () => {
+  const batches = `async function runLimited(tasks, limit) {
+    const out = [];
+    for (let i = 0; i < tasks.length; i += limit) out.push(...await Promise.all(tasks.slice(i, i + limit).map((t) => t())));
+    return out;
+  }
+  module.exports = runLimited;`;
+  assert.ok((await runAll('exam-intermediate-run-limited', batches)).some((r) => !r.ok));
+});
+
+test('exam view-model: matching the query case-sensitively does not pass every case', async () => {
+  const noLowerQuery = `function viewModel(items, query) {
+    if (items == null) return { items: [], message: 'Memuat...' };
+    const found = items.filter((x) => x.toLowerCase().includes(query.trim()));
+    return { items: found, message: found.length ? null : 'Tidak ada hasil' };
+  }
+  module.exports = viewModel;`;
+  assert.ok((await runAll('exam-beginner-view-model', noLowerQuery)).some((r) => !r.ok));
+});
+
 test('debug console.log in the solution does not break the output', async () => {
   const code = ref('filter-active-users').replace('{', "{ console.log('debug');");
   const r = await runLocal(buildProgram('filter-active-users', code), '[{"name":"Ayu","active":true}]');

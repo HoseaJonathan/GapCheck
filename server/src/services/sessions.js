@@ -27,8 +27,23 @@ async function sessionQuestions(session) {
   return session.question_ids.map((id) => byId.get(String(id))).filter(Boolean).map(toSafeQuestion);
 }
 
+/** The learner's own exam picks, so a resumed exam shows them. Nothing says whether one is right. */
+async function examPicks(session) {
+  const [mcqs, subs] = await Promise.all([
+    Question.find({ _id: { $in: session.question_ids }, type: 'mcq' }).select('type').lean(),
+    Submission.find({ session_id: session._id }).select('question_id answer submitted_at').lean(),
+  ]);
+  const ids = new Set(mcqs.map((q) => String(q._id)));
+  return Object.fromEntries(countedSubmissions(session, mcqs, subs)
+    .filter((s) => ids.has(String(s.question_id)))
+    .map((s) => [String(s.question_id), s.answer]));
+}
+
 async function resume(session, now) {
-  return { session, questions: await sessionQuestions(session), remaining_seconds: remainingSeconds(session, now), created: false };
+  return {
+    session, questions: await sessionQuestions(session), remaining_seconds: remainingSeconds(session, now), created: false,
+    ...(session.kind === 'final' && { answers: await examPicks(session) }),
+  };
 }
 
 /**
@@ -46,6 +61,15 @@ export async function expireIfDue(session, now = new Date()) {
     if (!(err instanceof HttpError && err.reason === 'session_finished')) throw err;
   }
   return true;
+}
+
+/**
+ * Grades an exam that has run out before anything reports the level or the
+ * attempts, so a learner never reads "your exam is open" after the time is up.
+ */
+export async function expireOverdueExam(userId, now = new Date()) {
+  const open = await AssessmentSession.findOne({ user_id: userId, status: 'in_progress', kind: 'final' });
+  if (open) await expireIfDue(open, now);
 }
 
 /**

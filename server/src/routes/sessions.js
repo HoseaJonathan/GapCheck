@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { HttpError } from '../errors.js';
+import { examTranslations } from '../i18n/exams.js';
 import { requireAuth } from '../middleware/auth.js';
 import AssessmentSession from '../models/AssessmentSession.js';
 import { getExamResult } from '../services/exam.js';
@@ -11,7 +12,7 @@ const router = Router();
 // Any kind in the body is ignored: the server picks it from the exam rule.
 router.post('/sessions', requireAuth, async (req, res) => {
   const { created, ...body } = await startSession(req.user.sub);
-  res.status(created ? 201 : 200).json(body);
+  res.status(created ? 201 : 200).json({ ...body, translations: examTranslations(body.questions) });
 });
 
 router.post('/sessions/:id/finish', requireAuth, async (req, res) => {

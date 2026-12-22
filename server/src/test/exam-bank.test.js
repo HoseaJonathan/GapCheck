@@ -13,9 +13,9 @@ import { questions as diagnostic } from '../seed/data/questions.js';
 import { modulesByLevel } from '../seed/data/modules.js';
 import { paths } from '../seed/data/paths.js';
 import { hash } from '../../../client/src/i18n/content.js';
-import { en as enNew } from '../../../client/src/i18n/content/exam-new.js';
-import { en as enBeginner } from '../../../client/src/i18n/content/exam-beginner.js';
-import { en as enIntermediate } from '../../../client/src/i18n/content/exam-intermediate.js';
+import { en as enNew } from '../i18n/exam-new.js';
+import { en as enBeginner } from '../i18n/exam-beginner.js';
+import { en as enIntermediate } from '../i18n/exam-intermediate.js';
 import { examMcqIds, listExam, listPublished } from '../services/questions.js';
 import { setupTestDb, login } from './helpers.js';
 

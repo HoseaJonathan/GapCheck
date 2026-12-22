@@ -461,7 +461,7 @@ grafik riwayat punya lima titik. Sesi kelima adalah sesi nyata yang dihitung dar
 cd server && npm test
 ```
 
-315 test: fixture kanonik 168/290 = 57.93% → beginner, boundary value 40/41/70/71,
+322 test: fixture kanonik 168/290 = 57.93% → beginner, boundary value 40/41/70/71,
 partisi ekuivalensi 0 dan 100, sesi kosong, soal MCQ, run yang tidak selesai,
 model Mongoose, seed, auth, sesi asesmen (termasuk auto-finish saat waktu habis
 dan ujian akhir), modul, view hasil/progres, aturan belajar murni
@@ -500,6 +500,7 @@ server/src/judge/           penilai kode: index.js (judge, mode judge0/fake), ju
 judge0/                     image Judge0 1.13.1 + Node 22 + Express 4, judge0.conf
 server/src/data/            puzzle.static.js — data Daily Puzzle statis (sampai keputusan A6)
 server/src/seed/            data contoh dan skrip `npm run seed`
+server/src/i18n/            English soal ujian akhir; dikirim bersama soalnya, tidak ikut bundle klien
 client/src/styles/tokens.css  design token (warna, skala tipografi, split sans/mono)
 client/src/screens/         Overview, Progress, Result, Module, Assessment, ExamResult, Puzzle
 docs/DECISIONS.md           kontradiksi mockup vs BAB 3 + usulan revisi tabel

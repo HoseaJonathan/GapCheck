@@ -1,4 +1,4 @@
-// English text of the New final exam, keyed by hash of the Indonesian source (see ../content.js).
+// English text of the New final exam, keyed by hash of the Indonesian source (sent by examTranslations, see exams.js).
 export const en = {
   // exam-new-m01-a
   gmpqv3: 'A variable\'s starting value',

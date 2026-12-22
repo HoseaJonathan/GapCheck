@@ -67,7 +67,7 @@ export const intermediateExam = [
     description:
       'Tulis runLimited(tasks, limit). tasks adalah array fungsi yang masing-masing mengembalikan Promise. Jalankan semuanya dengan paling banyak limit tugas berjalan pada satu waktu.',
     requirements: [
-      'Jalankan tugas bersamaan sampai batas limit, tidak pernah lebih.',
+      'Jalankan sampai limit tugas sekaligus, tidak pernah lebih; begitu satu selesai, tugas berikutnya langsung dimulai.',
       'Hasilnya array dengan urutan yang sama seperti tasks.',
       'Jika sebuah tugas reject, runLimited reject dengan error tersebut.',
       'Untuk tasks kosong, hasilnya array kosong.',
@@ -78,6 +78,7 @@ export const intermediateExam = [
       { name: 'two at a time', stdin: '{"delays":[30,10,20],"limit":2}', expected_output: '{"maxActive":2,"results":[0,1,2]}', is_hidden: false },
       { name: 'one at a time', stdin: '{"delays":[20,10],"limit":1}', expected_output: '{"maxActive":1,"results":[0,1]}', is_hidden: false },
       { name: 'limit above task count', stdin: '{"delays":[10,20,15],"limit":10}', expected_output: '{"maxActive":3,"results":[0,1,2]}', is_hidden: false },
+      { name: 'a free slot is refilled at once', stdin: '{"delays":[60,10,10],"limit":2,"order":true}', expected_output: '{"maxActive":2,"results":[0,1,2],"finished":[1,2,0]}', is_hidden: false },
       { name: 'a task fails', stdin: '{"delays":[10,20,10],"limit":2,"fail":1}', expected_output: 'rejected: task 1', is_hidden: false },
       { name: 'no tasks', stdin: '{"delays":[],"limit":3}', expected_output: '{"maxActive":0,"results":[]}', is_hidden: true },
     ],

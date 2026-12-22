@@ -11,6 +11,7 @@ import { examStatus, lockStates, nextModule } from '../learning.js';
 import { calloutModule, loadLatestAnalysis } from './analysis.js';
 import { OUTLINE, loadPath, progressMap, stepsWithCounts, withProgress } from './modules.js';
 import { passedExamLevels, retakeFor } from './progression.js';
+import { expireOverdueExam } from './sessions.js';
 import { examMcqIds } from './questions.js';
 import { isAdminUser, levelsOf } from './admin.js';
 
@@ -104,6 +105,7 @@ export async function getResult(userId) {
 }
 
 export async function getProgress(userId) {
+  await expireOverdueExam(userId);
   const user = await requireUser(userId);
   const levels = levelsOf(user);
   const [sessions, retake, { modules }, attempts, passed] = await Promise.all([
@@ -236,6 +238,7 @@ function nextUp(weakest, modules, progress, open) {
 }
 
 export async function getOverview(userId) {
+  await expireOverdueExam(userId);
   const user = await requireUser(userId);
   const levels = levelsOf(user);
   const [sessions, analysis, { path, modules }, open, retake, passed] = await Promise.all([

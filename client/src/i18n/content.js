@@ -4,9 +4,6 @@ import { en as m2 } from './content/modules2.js';
 import { en as m3 } from './content/modules3.js';
 import { en as m4 } from './content/modules4.js';
 import { en as m5 } from './content/modules5.js';
-import { en as xNew } from './content/exam-new.js';
-import { en as xBeginner } from './content/exam-beginner.js';
-import { en as xIntermediate } from './content/exam-intermediate.js';
 
 /*
  * Translation of text that is written by the server (module material, questions, path
@@ -26,7 +23,7 @@ export const hash = (s) => {
 };
 
 // Indonesian source text -> English, by hash.
-const EN_BY_HASH = { ...q, ...m1, ...m2, ...m3, ...m4, ...m5, ...xNew, ...xBeginner, ...xIntermediate };
+const EN_BY_HASH = { ...q, ...m1, ...m2, ...m3, ...m4, ...m5 };
 // English source text -> Indonesian, by hash.
 const ID_BY_HASH = { ...qId };
 
@@ -73,6 +70,14 @@ const EN_PATTERNS = [
 const ID_PATTERNS = [
   [/^Diagnostic (\d+)$/, (m) => `Diagnostik ${m[1]}`],
 ];
+
+/**
+ * Adds English that arrives with a response. Final exam text is not bundled, so
+ * the exam cannot be read before it is sat.
+ */
+export function addEnglish(byHash) {
+  Object.assign(EN_BY_HASH, byHash);
+}
 
 function translate(lang, s, depth = 0) {
   if (typeof s !== 'string' || s.length < 3) return s;

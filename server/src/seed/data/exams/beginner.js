@@ -187,6 +187,7 @@ export const beginnerExam = [
       { name: 'still loading', stdin: '{"query":"a"}', expected_output: '{"items":[],"message":"Memuat..."}', is_hidden: false },
       { name: 'no match', stdin: '{"items":["Apel"],"query":"zz"}', expected_output: '{"items":[],"message":"Tidak ada hasil"}', is_hidden: false },
       { name: 'empty query shows all', stdin: '{"items":["Apel","Jeruk"],"query":""}', expected_output: '{"items":["Apel","Jeruk"],"message":null}', is_hidden: false },
+      { name: 'uppercase query', stdin: '{"items":["Apel","Jeruk"],"query":"AP"}', expected_output: '{"items":["Apel"],"message":null}', is_hidden: false },
       { name: 'empty list', stdin: '{"items":[],"query":""}', expected_output: '{"items":[],"message":"Tidak ada hasil"}', is_hidden: true },
     ],
   }),

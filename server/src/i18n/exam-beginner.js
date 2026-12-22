@@ -1,4 +1,4 @@
-// English text of the Beginner final exam, keyed by hash of the Indonesian source (see ../content.js).
+// English text of the Beginner final exam, keyed by hash of the Indonesian source (sent by examTranslations, see exams.js).
 export const en = {
   // exam-beginner-m01-a
   '2d74q4': 'The value passed on by .then',

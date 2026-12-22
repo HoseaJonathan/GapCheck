@@ -13,6 +13,7 @@ import { scoreSubmission } from '../scoring.js';
 import { GAP_TOPIC_THRESHOLD } from '../config.js';
 import { seed } from '../seed/seed.js';
 import { examQuestions } from '../seed/data/exams/index.js';
+import { hash, translateText } from '../../../client/src/i18n/content.js';
 import { setupTestDb, login } from './helpers.js';
 
 const { app } = setupTestDb(seed);
@@ -69,6 +70,36 @@ describe('final exam answers stay secret', () => {
     assert.ok(progress.recent_submissions.every((s) => String(s.question_id) !== String(mcq._id)));
     assert.equal(progress.acceptance_rate, rate);
   });
+
+  it('resuming returns the learner their own picks, latest first and unmarked', async () => {
+    await submit({ question_id: mcq._id, answer: RIGHT_KEY });
+    await submit({ question_id: mcq._id, answer: WRONG_KEY });
+    const res = await request(app).post('/sessions').set(auth(token));
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.answers, { [mcq._id]: WRONG_KEY });
+    for (const hidden of ['verdict', 'points_earned', 'correct_answer']) {
+      assert.equal(JSON.stringify(res.body).includes(hidden), false, hidden);
+    }
+  });
+
+  it('exam English is served with the session, not shipped in the client dictionary', async () => {
+    const res = await request(app).post('/sessions').set(auth(token));
+    for (const q of res.body.questions) {
+      const shown = [q.title, q.description, ...(q.requirements ?? [])];
+      for (const text of shown) {
+        assert.ok(res.body.translations?.[hash(text)], `${q.slug}: no English served for "${text}"`);
+        assert.equal(translateText('en', text), text, `${q.slug}: "${text}" is in the client dictionary`);
+      }
+    }
+  });
+
+  it('a submitted exam title in the history comes with its English', async () => {
+    const code = await Question.findOne({ slug: 'exam-beginner-view-model' }).lean();
+    await submit({ question_id: code._id, submitted_code: code.base_code });
+    const { body } = await get('/progress');
+    assert.ok(body.recent_submissions.some((s) => s.question_title === code.title));
+    assert.ok(body.translations?.[hash(code.title)]);
+  });
 });
 
 describe('finishing a final exam', () => {
@@ -90,7 +121,7 @@ describe('finishing a final exam', () => {
     // The exam comes after the diagnostic, so one finished sitting has to exist.
     await AssessmentSession.create({
       user_id: user._id, kind: 'diagnostic', status: 'finished', question_ids: [],
-      started_at: new Date(), finished_at: new Date(),
+      started_at: new Date(), finished_at: new Date(), result: { earned: 0, possible: 10, percentage: 0, level },
     });
     const res = await start();
     assert.equal(res.body.session.kind, 'final');
@@ -163,6 +194,24 @@ describe('finishing a final exam', () => {
     const res = await finish();
     assert.deepEqual([res.body.result.passed, res.body.result.level], [true, 'new']);
     assert.equal(await levelNow(), 'new');
+  });
+
+  const runOut = () => AssessmentSession.updateOne({ _id: sessionId }, { $set: { started_at: new Date(Date.now() - 3601_000) } });
+
+  it('an overdue exam is graded as soon as the overview is opened', async () => {
+    await answer(252);
+    await runOut();
+    const { body } = await get('/overview');
+    assert.equal(body.actual_level, 'intermediate');
+    assert.equal(body.exam.level, 'intermediate');
+    assert.equal((await AssessmentSession.findById(sessionId).lean()).status, 'finished');
+  });
+
+  it('an overdue exam is listed as an attempt as soon as progress is opened', async () => {
+    await answer(100);
+    await runOut();
+    const { body } = await get('/progress');
+    assert.deepEqual(body.exam_attempts.map((a) => [a._id, a.passed]), [[sessionId, false]]);
   });
 
   it('passing Intermediate completes the path and closes the exam', async () => {

@@ -1,4 +1,4 @@
-// English text of the Intermediate final exam, keyed by hash of the Indonesian source (see ../content.js).
+// English text of the Intermediate final exam, keyed by hash of the Indonesian source (sent by examTranslations, see exams.js).
 export const en = {
   // exam-intermediate-m01-a
   '50frsw': 'Retrying a payment request',
@@ -91,7 +91,7 @@ export const en = {
   // exam-intermediate-run-limited
   '5pyje2': 'Run tasks with a parallel limit',
   rzqih1: 'Write runLimited(tasks, limit). tasks is an array of functions that each return a Promise. Run all of them with at most limit tasks running at a time.',
-  xiyrw5: 'Run tasks together up to the limit, never more.',
+  a5j680: 'Run up to limit tasks at once, never more; as soon as one finishes, the next one starts right away.',
   '5xkdli': 'The result is an array in the same order as tasks.',
   m4fixe: 'If a task rejects, runLimited rejects with that error.',
   '1wbbt16': 'For empty tasks, the result is an empty array.',

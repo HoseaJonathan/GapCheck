@@ -112,7 +112,8 @@ terpengaruh**.
      kunci tidak pernah dikirim. Coding: umpan balik dan partial credit sama
      seperti diagnostik.
   7. Waktu 60 menit. Kalau habis, sesi diselesaikan dan dinilai apa adanya
-     (A7). Sebelum ujian ada layar pengantar dengan tombol "Mulai ujian", supaya
+     (A7), paling lambat saat Overview, Progress, atau layar ujian dibuka lagi.
+     Sebelum ujian ada layar pengantar dengan tombol "Mulai ujian", supaya
      membuka tab Assessment tidak langsung menjalankan timer.
   8. Analisis gap (topik lemah, modul yang ditandai, tingkat Bloom, halaman
      Result) tetap hanya membaca diagnostik atau checkpoint lama, tidak pernah
@@ -392,10 +393,14 @@ peserta mengirim ulang jawaban. Tulis bersama keputusan A1.
 
 ### Ancaman validitas (untuk interpretasi BAB 4)
 
-- **Soal ujian akhir tetap dan boleh diulang tanpa batas.** Kelulusan pada
-  percobaan ke sekian adalah bukti kompetensi yang lebih lemah, dan akurasi per
-  topik setelah gagal memberi petunjuk sebagian. Laporkan jumlah percobaan sampai
-  lulus.
+- **Kunci pilihan ganda ujian akhir bisa disimpulkan dari skor.** Soalnya
+  tetap, boleh diulang tanpa batas dan tanpa jeda, sedangkan hasil menampilkan
+  poin persis. Menjawab satu soal saja lalu menekan Selesai sudah cukup untuk
+  tahu apakah jawaban itu benar, sehingga seluruh kunci bisa dikumpulkan.
+  Sesudah itu bagian pilihan ganda (paling tinggi 50% poin) bukan lagi bukti
+  kompetensi; kelulusan tetap menuntut poin coding. Menutup celah ini mengubah
+  aturan A4 butir 5 (batas percobaan atau jeda antarpercobaan) dan **belum
+  diputuskan tim**. Sebelum diputuskan, laporkan jumlah percobaan sampai lulus.
 - **Level bisa berasal dari dua instrumen.** Level pengguna bisa berasal dari
   diagnostik atau dari ujian akhir; pisahkan keduanya dalam analisis
   (`assessment_sessions.kind`).

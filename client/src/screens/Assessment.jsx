@@ -87,13 +87,17 @@ function Runner() {
     navigate(resultPath);
   };
 
-  useEffect(() => { if (data) setLeft(data.remaining_seconds); }, [data]);
+  // Keyed by session, not by data: switching language makes a new data object, which
+  // must not send the clock back to the time the screen was loaded.
+  useEffect(() => { if (data) setLeft(data.remaining_seconds); }, [sessionId]);
   useEffect(() => {
     if (!data) return undefined;
     const t = setInterval(() => setLeft((s) => (s === null ? s : Math.max(0, s - 1))), 1000);
     return () => clearInterval(t);
   }, [data]);
   useEffect(() => { if (left !== null && left <= 0) finish(); }, [left]);
+  // A resumed exam: the picks the server already holds. Declared before the effect below, which reads them.
+  useEffect(() => { if (data?.answers) picks.current = new Map(Object.entries(data.answers)); }, [sessionId]);
   useEffect(() => {
     if (q) { setCode(q.base_code || ''); setChoice(picks.current.get(q._id) ?? null); setDirty(false); setRun(null); setJudgeDown(false); }
     // Keyed by id: switching language makes a new question object, which must not wipe typed code.
