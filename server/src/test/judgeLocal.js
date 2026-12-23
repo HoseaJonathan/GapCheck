@@ -22,11 +22,12 @@ export function runLocal(program, stdin, { timeoutMs = 10000 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'gapcheck-judge-'));
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'script.js'), program);
+  const env = { ...process.env, NODE_PATH: sharedLibs(), NODE_OPTIONS: '' };
+  // `node --test` sets this when run in a terminal. Judge0 has no terminal, and colour
+  // codes in stack traces would hide the paths the error message has to strip.
+  delete env.FORCE_COLOR;
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['script.js'], {
-      cwd: dir,
-      env: { ...process.env, NODE_PATH: sharedLibs(), NODE_OPTIONS: '' },
-    });
+    const child = spawn(process.execPath, ['script.js'], { cwd: dir, env });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });

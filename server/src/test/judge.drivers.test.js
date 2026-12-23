@@ -11,7 +11,8 @@ import { runLocal } from './judgeLocal.js';
 // question bank, drivers and reference solutions are checked without Judge0.
 const codeQuestions = [...diagnostic, ...examQuestions].filter((q) => q.type === 'code');
 const question = (slug) => codeQuestions.find((q) => q.slug === slug);
-const ref = (slug) => readFileSync(new URL(`../judge/reference/${slug}.js`, import.meta.url), 'utf8');
+// Line endings are normalised because a Windows checkout may hold these files with CRLF.
+const ref = (slug) => readFileSync(new URL(`../judge/reference/${slug}.js`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 const SLUGS = codeQuestions.map((q) => q.slug);
 
