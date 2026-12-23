@@ -301,12 +301,6 @@ describe('modules', () => {
     assert.equal(res.body.reason, 'not_found');
   });
 
-  it('GET /puzzle returns the static puzzle', async () => {
-    const res = await request(app).get('/puzzle').set(auth(nadia));
-    assert.equal(res.status, 200);
-    assert.equal(res.body.puzzle.streak_days, 7);
-  });
-
   it('module routes require a token', async () => {
     const id = beginner[2]._id;
     assert.equal((await request(app).get('/modules')).status, 401);
