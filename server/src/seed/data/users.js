@@ -6,7 +6,8 @@ export const users = {
     username: 'hosea',
     email: 'hosea@gapcheck.test',
     profile: { display_name: 'Hosea J. Effendi', initials: 'HJ' },
-    statistics: { streak_days: 7, bonus_points: 340 },
+    // Streak and bonus are derived from puzzle_attempts; the seed has none, so both start at 0.
+    statistics: { streak_days: 0, bonus_points: 0 },
     created_at: new Date('2026-08-01T00:00:00Z'),
   },
   nadia: {

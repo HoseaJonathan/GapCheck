@@ -10,6 +10,7 @@ import LearningPath from '../models/LearningPath.js';
 import Module from '../models/Module.js';
 import Progress from '../models/Progress.js';
 import QuizAttempt from '../models/QuizAttempt.js';
+import PuzzleAttempt from '../models/PuzzleAttempt.js';
 import { POINTS, THRESHOLDS, scoreSubmission } from '../scoring.js';
 import { finishSession } from '../services/sessions.js';
 import { questions as questionData } from './data/questions.js';
@@ -20,7 +21,7 @@ import {
 } from './data/users.js';
 
 // AuthSession is wiped too: reseeding gives users new ids, so old sessions point at nobody.
-const MODELS = [AuthSession, User, Question, AssessmentSession, Submission, LearningPath, Module, Progress, QuizAttempt];
+const MODELS = [AuthSession, User, Question, AssessmentSession, Submission, LearningPath, Module, Progress, QuizAttempt, PuzzleAttempt];
 const POSSIBLE_TOTAL = questionData.reduce((sum, q) => sum + POINTS[q.difficulty], 0);
 
 /** Seed wipes every collection, so it must never run against a production database. */

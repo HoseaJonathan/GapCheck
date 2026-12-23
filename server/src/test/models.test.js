@@ -11,6 +11,7 @@ import LearningPath from '../models/LearningPath.js';
 import Module from '../models/Module.js';
 import Progress from '../models/Progress.js';
 import QuizAttempt from '../models/QuizAttempt.js';
+import PuzzleAttempt from '../models/PuzzleAttempt.js';
 
 setupTestDb();
 
@@ -157,4 +158,19 @@ test('progress state no longer accepts locked; completed_at is stored', async ()
   });
   assert.equal(p.completed_at.toISOString(), '2026-09-10T10:00:00.000Z');
   assert.equal((await Progress.create({ user_id: uid, module_id: anyId() })).state, 'in_progress');
+});
+
+test('puzzle_attempts is unique per user and date', async () => {
+  await PuzzleAttempt.init();
+  const row = {
+    user_id: anyId(), date: '2026-12-23', module_id: anyId(), item_index: 0, topic: 'async',
+    served_at: new Date('2026-12-23T01:00:00Z'),
+  };
+  const first = await PuzzleAttempt.create(row);
+  assert.equal(first.chosen, null);
+  assert.equal(first.correct, null);
+  assert.equal(first.bonus_points, 0);
+  assert.equal(first.answered_at, null);
+  await assert.rejects(PuzzleAttempt.create(row), { code: 11000 });
+  await assert.rejects(PuzzleAttempt.create({ ...row, user_id: anyId(), date: '23-12-2026' }), { name: 'ValidationError' });
 });

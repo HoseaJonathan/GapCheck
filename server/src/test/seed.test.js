@@ -10,6 +10,7 @@ import LearningPath from '../models/LearningPath.js';
 import Module from '../models/Module.js';
 import Progress from '../models/Progress.js';
 import QuizAttempt from '../models/QuizAttempt.js';
+import PuzzleAttempt from '../models/PuzzleAttempt.js';
 import { seed, assertSeedAllowed } from '../seed/seed.js';
 import { setupTestDb } from './helpers.js';
 
@@ -289,6 +290,23 @@ describe('seed', () => {
     assert.equal(nadia.diagnostic_status, false);
     assert.equal(nadia.profile.display_name, 'Nadia Pramesti');
     assert.equal(await AssessmentSession.countDocuments({ user_id: nadia._id }), 0);
+  });
+
+  it('starts every user with no puzzle history', async () => {
+    assert.equal(await PuzzleAttempt.countDocuments(), 0);
+    for (const u of await User.find().lean()) {
+      assert.deepEqual({ ...u.statistics }, { streak_days: 0, bonus_points: 0 }, u.email);
+    }
+  });
+
+  it('reseeding clears puzzle_attempts', async () => {
+    const hosea = await User.findOne({ email: 'hosea@gapcheck.test' }).lean();
+    const mod = await Module.findOne().lean();
+    await PuzzleAttempt.create({
+      user_id: hosea._id, date: '2026-12-23', module_id: mod._id, item_index: 0, topic: mod.topic, served_at: new Date(),
+    });
+    await seed();
+    assert.equal(await PuzzleAttempt.countDocuments(), 0);
   });
 
   it('is idempotent', async () => {

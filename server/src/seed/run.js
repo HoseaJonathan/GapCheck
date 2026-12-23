@@ -7,6 +7,7 @@ import User from '../models/User.js';
 import AssessmentSession from '../models/AssessmentSession.js';
 import Submission from '../models/Submission.js';
 import Progress from '../models/Progress.js';
+import PuzzleAttempt from '../models/PuzzleAttempt.js';
 import { seed, assertSeedAllowed } from './seed.js';
 
 try {
@@ -27,6 +28,7 @@ try {
     assessment_sessions: await AssessmentSession.countDocuments(),
     submissions: await Submission.countDocuments(),
     progress: await Progress.countDocuments(),
+    puzzle_attempts: await PuzzleAttempt.countDocuments(),
   };
   console.log(Object.entries(counts).map(([name, n]) => `${name} ${n}`).join(', '));
 } finally {
