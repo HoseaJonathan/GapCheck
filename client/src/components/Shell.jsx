@@ -1,5 +1,6 @@
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { useApi, api } from '../api.js';
+import { PUZZLE_ANSWERED, useApi, api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import LanguageSwitch from './LanguageSwitch.jsx';
@@ -39,7 +40,14 @@ function AdminLevel({ simulated, actual }) {
 }
 
 export default function Shell() {
-  const { data } = useApi(() => api.overview(), []);
+  // Shell stays mounted across pages, so it re-reads the streak when a puzzle answer changes it.
+  const [streakVersion, setStreakVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setStreakVersion((v) => v + 1);
+    window.addEventListener(PUZZLE_ANSWERED, bump);
+    return () => window.removeEventListener(PUZZLE_ANSWERED, bump);
+  }, []);
+  const { data } = useApi(() => api.overview(), [streakVersion]);
   const streak = data?.puzzle?.streak_days ?? 0;
   const { user } = useAuth();
   const { t } = useI18n();

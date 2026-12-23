@@ -184,6 +184,10 @@ export default {
   'puzzle.loadError': 'Puzzle gagal dimuat.',
   'puzzle.missingItem': 'Soal ini sudah tidak tersedia, tetapi jawabanmu tetap dihitung.',
   'puzzle.noHistory': 'Belum ada jawaban.',
+  'puzzle.dayTurned': 'Hari sudah berganti, jadi ini puzzle baru. Jawabanmu tadi tidak dikirim.',
+  'puzzle.alreadyAnswered': 'Puzzle hari ini sudah dijawab.',
+  'puzzle.mark.correct': '✓ JAWABAN BENAR',
+  'puzzle.mark.yours': 'JAWABANMU',
 
   'result.none': 'Belum ada hasil diagnostik.',
   'result.noneText': 'Selesaikan satu sesi diagnostik dulu, lalu level dan jalur belajarmu akan muncul di sini.',

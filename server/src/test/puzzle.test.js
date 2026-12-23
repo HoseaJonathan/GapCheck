@@ -100,7 +100,8 @@ describe('GET/POST /puzzle', () => {
   it('a wrong answer earns 0 but counts for the streak', async () => {
     const { _id } = await User.findOne({ email: 'hosea@gapcheck.test' }).lean();
     const row = await PuzzleAttempt.findOne({ user_id: _id, date: puzzleDate(new Date()) }).lean();
-    const res = await request(app).post('/puzzle/answer').set(auth(hosea)).send({ key: await wrongKeyOf(row) });
+    const ref = { date: row.date, module_id: String(row.module_id), item_index: row.item_index };
+    const res = await request(app).post('/puzzle/answer').set(auth(hosea)).send({ key: await wrongKeyOf(row), ...ref });
     assert.equal(res.status, 200);
     const p = res.body.puzzle;
     assert.equal(p.answered, true);
@@ -248,6 +249,35 @@ describe('puzzle service', () => {
     assert.equal(puzzle.question, null);
     assert.deepEqual(puzzle.options, []);
     assert.equal(stats.streak_days, 1);
+  });
+
+  it('an answer for a puzzle the learner did not see is 409 no_puzzle_today', async () => {
+    // Tab opened on day D; another tab already created D+1's row; the old tab then submits.
+    const id = await freshUser();
+    const dayD = new Date('2030-03-01T16:58:00Z');
+    const seen = (await getPuzzle(id, { now: dayD })).puzzle;
+    const next = new Date('2030-03-01T17:01:00Z');
+    await getPuzzle(id, { now: next });
+    const ref = { date: seen.date, module_id: String(seen.module.id), item_index: seen.item_index };
+    await rejectsWith(answerPuzzle(id, 'a', { now: next, ref }), 409, 'no_puzzle_today');
+    const today = await PuzzleAttempt.findOne({ user_id: id, date: puzzleDate(next) }).lean();
+    assert.equal(today.answered_at, null);
+  });
+
+  it('an answer whose item was re-picked meanwhile is 409 no_puzzle_today', async () => {
+    const id = await freshUser();
+    const seen = (await getPuzzle(id)).puzzle;
+    const other = seen.item_index === 0 ? 1 : 0;
+    await PuzzleAttempt.updateOne({ user_id: id }, { $set: { item_index: other } });
+    const ref = { date: seen.date, module_id: String(seen.module.id), item_index: seen.item_index };
+    await rejectsWith(answerPuzzle(id, 'a', { ref }), 409, 'no_puzzle_today');
+  });
+
+  it('the puzzle view names its item so the answer can refer to it', async () => {
+    const id = await freshUser();
+    const { puzzle } = await getPuzzle(id);
+    const row = await PuzzleAttempt.findOne({ user_id: id }).lean();
+    assert.equal(puzzle.item_index, row.item_index);
   });
 
   it('answering after midnight WIB is 409 no_puzzle_today', async () => {

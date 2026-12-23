@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, useApi } from '../api.js';
+import { PUZZLE_ANSWERED, api, useApi } from '../api.js';
 import { Loading } from '../components/Bits.jsx';
 import { useI18n } from '../i18n/index.jsx';
 
@@ -20,6 +20,8 @@ export default function Puzzle() {
   const [choice, setChoice] = useState(null);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Why the puzzle on screen was swapped after a 409: 'no_puzzle_today' | 'already_answered' | null.
+  const [notice, setNotice] = useState(null);
 
   if (error && !data) return <div className="page"><p className="amber">{t('puzzle.loadError')}</p></div>;
   if (loading || !data) return <Loading />;
@@ -29,6 +31,7 @@ export default function Puzzle() {
   const s = view.stats;
 
   const reload = () => {
+    setNotice(null);
     setAnswer(null);
     setChoice(null);
     setReloadKey((k) => k + 1);
@@ -38,11 +41,15 @@ export default function Puzzle() {
     setSending(true);
     setFailed(false);
     try {
-      setAnswer(await api.answerPuzzle(choice));
+      const res = await api.answerPuzzle(choice, p);
+      setAnswer(res);
+      window.dispatchEvent(new CustomEvent(PUZZLE_ANSWERED));
     } catch (err) {
-      // 409: the day turned over or it was answered elsewhere. Show the current state instead of an error.
-      if (err.status === 409) reload();
-      else setFailed(true);
+      // 409: the day turned over or it was answered elsewhere. Show the current state, and say why it changed.
+      if (err.status === 409) {
+        reload();
+        setNotice(err.body?.reason === 'already_answered' ? 'already_answered' : 'no_puzzle_today');
+      } else setFailed(true);
     } finally {
       setSending(false);
     }
@@ -57,6 +64,12 @@ export default function Puzzle() {
           {p && <span className="label label--green">{t('puzzle.bonus', { n: p.bonus_points })}</span>}
         </div>
         <h1 style={{ marginTop: 12 }}>{t('ov.puzzle.title')}</h1>
+
+        {notice && (
+          <div className="callout" style={{ marginTop: 16 }} role="status">
+            {t(notice === 'already_answered' ? 'puzzle.alreadyAnswered' : 'puzzle.dayTurned')}
+          </div>
+        )}
 
         {!p && (
           <div className="callout" style={{ marginTop: 16 }}>
@@ -76,6 +89,9 @@ export default function Puzzle() {
                   aria-pressed={p.answered ? undefined : choice === o.key}
                   disabled={p.answered || sending} onClick={() => setChoice(o.key)}>
                   <span className="mono faint puzzle-option__key">{o.key.toUpperCase()}</span>{o.text}
+                  {/* Not by colour alone: the state is also written out. */}
+                  {p.answered && o.key === p.correct_answer && <span className="puzzle-option__mark green">{t('puzzle.mark.correct')}</span>}
+                  {p.answered && o.key === p.chosen && o.key !== p.correct_answer && <span className="puzzle-option__mark amber">{t('puzzle.mark.yours')}</span>}
                 </button>
               ))}
             </div>

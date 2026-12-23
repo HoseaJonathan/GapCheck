@@ -3,6 +3,9 @@ import { useI18n } from './i18n/index.jsx';
 
 const BASE = '/api';
 
+// Window event fired after a puzzle answer is graded; Shell listens so the header streak updates without a reload.
+export const PUZZLE_ANSWERED = 'gapcheck:puzzle-answered';
+
 /*
  * Tokens live only in httpOnly cookies the server sets; this file never sees them,
  * so nothing an injected script reads from the page can be replayed as a login.
@@ -91,8 +94,14 @@ export const api = {
   path: (level) => request(`/paths/${level}`),
   module: (id) => request(`/modules/${id}`),
   puzzle: () => request('/puzzle'),
-  /** Answers today's puzzle once; 409 when it is already answered or the day has turned over. */
-  answerPuzzle: (key) => request('/puzzle/answer', { method: 'POST', body: JSON.stringify({ key }) }),
+  /**
+   * Answers today's puzzle once, naming the item that was shown (date, module, index), so an answer is never
+   * graded against a different question. 409 when it is already answered or the day has turned over.
+   */
+  answerPuzzle: (key, shown) => request('/puzzle/answer', {
+    method: 'POST',
+    body: JSON.stringify({ key, date: shown.date, module_id: shown.module.id, item_index: shown.item_index }),
+  }),
   startSession: () => request('/sessions', { method: 'POST' }),
   finishSession: (id) => request(`/sessions/${id}/finish`, { method: 'POST' }),
   startModule: (id) => request(`/modules/${id}/start`, { method: 'POST' }),

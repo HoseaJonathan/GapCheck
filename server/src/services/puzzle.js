@@ -75,6 +75,8 @@ function present(row, mod) {
     date: row.date,
     topic: row.topic,
     module: { id: row.module_id, title: mod?.title ?? null },
+    // With date and module.id this names the item; the answer echoes all three back.
+    item_index: row.item_index,
     question: item?.question ?? null,
     options: item ? item.options.map(({ key, text }) => ({ key, text })) : [],
     bonus_points: PUZZLE_BONUS,
@@ -130,12 +132,21 @@ export async function getPuzzle(userId, { now = new Date(), rng = Math.random } 
   };
 }
 
-/** POST /puzzle/answer: grades today's row once. */
-export async function answerPuzzle(userId, key, { now = new Date() } = {}) {
+/** Whether `ref` ({ date, module_id, item_index } as the client saw them) names `row`. */
+const sameItem = (row, ref) =>
+  ref.date === row.date && String(ref.module_id) === String(row.module_id) && Number(ref.item_index) === row.item_index;
+
+/**
+ * POST /puzzle/answer: grades today's row once. `ref` is the item the learner was shown; when it is
+ * not today's row (the day turned over, or the item was re-picked), the answer is refused so it is
+ * never spent on a question the learner did not see. Omitting `ref` skips that check (service callers only).
+ */
+export async function answerPuzzle(userId, key, { now = new Date(), ref } = {}) {
   const today = puzzleDate(now);
   const row = await PuzzleAttempt.findOne({ user_id: userId, date: today }).lean();
   if (!row) throw new HttpError(409, 'no_puzzle_today');
   if (row.answered_at) throw new HttpError(409, 'already_answered');
+  if (ref && !sameItem(row, ref)) throw new HttpError(409, 'no_puzzle_today');
   const mod = await loadModule(row.module_id);
   const item = mod?.quiz?.[row.item_index];
   // The item vanished since it was served; the next GET picks a new one.

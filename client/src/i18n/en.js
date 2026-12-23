@@ -187,6 +187,10 @@ export default {
   'puzzle.loadError': 'The puzzle could not be loaded.',
   'puzzle.missingItem': 'This question is no longer available, but your answer still counts.',
   'puzzle.noHistory': 'No answers yet.',
+  'puzzle.dayTurned': 'A new day has started, so this is a new puzzle. Your answer was not sent.',
+  'puzzle.alreadyAnswered': 'Today\'s puzzle was already answered.',
+  'puzzle.mark.correct': '✓ CORRECT ANSWER',
+  'puzzle.mark.yours': 'YOUR ANSWER',
 
   // Result
   'result.none': 'No diagnostic result yet.',

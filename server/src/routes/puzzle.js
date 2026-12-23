@@ -8,8 +8,10 @@ router.get('/puzzle', requireAuth, async (req, res) => {
   res.json(await getPuzzle(req.user.sub));
 });
 
+// The body names the item that was shown ({ key, date, module_id, item_index }); a mismatch is 409.
 router.post('/puzzle/answer', requireAuth, async (req, res) => {
-  res.json(await answerPuzzle(req.user.sub, req.body?.key));
+  const { key, date, module_id, item_index } = req.body ?? {};
+  res.json(await answerPuzzle(req.user.sub, key, { ref: { date, module_id, item_index } }));
 });
 
 export default router;
