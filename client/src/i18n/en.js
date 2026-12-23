@@ -83,6 +83,7 @@ export default {
   'ov.puzzle.weekAria': 'This week, up to {date}',
   'ov.puzzle.view': 'View Puzzle',
   'ov.puzzle.solve': 'Solve Puzzle',
+  'ov.puzzle.locked': 'Complete a module to unlock',
 
   'ov.activity.title': 'Learning activity',
   'ov.activity.next': 'NEXT MODULE',
@@ -166,13 +167,26 @@ export default {
 
   // Puzzle
   'puzzle.bonus': '+{n} BONUS',
-  'puzzle.solved': 'Solved in {time} · {days}-day streak. Bonus points never lower your level.',
   'puzzle.thisWeek': 'THIS WEEK',
   'puzzle.nextReset': 'Next reset in {time}',
   'puzzle.totalBonus': 'TOTAL BONUS POINTS',
   'puzzle.byTopic': 'BONUS BY TOPIC',
   'puzzle.recent': 'RECENT',
-  'puzzle.miss': '{n} miss',
+  'puzzle.submit': 'Submit answer',
+  'puzzle.sending': 'Sending…',
+  'puzzle.correct': 'Correct! +{n} bonus points.',
+  'puzzle.wrong': 'Not quite. The answer is {key}.',
+  'puzzle.levelNote': 'Bonus points never change your level.',
+  'puzzle.streak': '{n}-day streak',
+  'puzzle.fromModule': 'From module: {title}',
+  'puzzle.locked': 'The daily puzzle opens once you complete your first module.',
+  'puzzle.toModules': 'Go to modules',
+  'puzzle.result.right': 'correct',
+  'puzzle.result.wrong': 'wrong',
+  'puzzle.error': 'Could not send your answer. Try again.',
+  'puzzle.loadError': 'The puzzle could not be loaded.',
+  'puzzle.missingItem': 'This question is no longer available, but your answer still counts.',
+  'puzzle.noHistory': 'No answers yet.',
 
   // Result
   'result.none': 'No diagnostic result yet.',

@@ -69,10 +69,17 @@ Demo data comes from `server/src/seed/` (`seed.js`, `data/*.js`). Reseeding wipe
 
 | Where it shows | Source |
 |---|---|
-| Overview: puzzle card, **streak**, **bonus points**, week strip | **`server/src/data/puzzle.static.js`** — a hard-coded object, identical for every user. Not in the database. |
-| Settings → Learning: **Streak**, **Bonus points** | `users.statistics.streak_days` / `bonus_points` (seeded per user, default 0). |
+| Puzzle page, Overview puzzle card, header streak | `puzzle_attempts` (`server/src/models/PuzzleAttempt.js`), computed in `server/src/services/puzzle.js` |
+| Settings → Learning: **Streak**, **Bonus points** | `users.statistics.streak_days` / `bonus_points` — a copy of the same figures, rewritten every time the puzzle is read or answered |
 
-These two sources are independent, so the Overview and Settings can disagree. The code marks the puzzle as static "until decision A6 is made" (rotation, streak counting, whether bonus ever affects level). Nothing writes bonus points or streaks yet.
+Spec: `docs/superpowers/specs/2026-12-23-daily-puzzle-design.md` (decision A6).
+
+- **Puzzle day** — the calendar date in Asia/Jakarta (WIB); it resets at 00:00 WIB (`puzzleDate()` in `server/src/puzzle.js`).
+- **Which question** — one quiz item from a module the learner **completed** (`progress.state = completed`). Picked at random when the puzzle is first opened that day and stored as that day's `puzzle_attempts` row, so it never changes during the day. Items of the weakest topic of the latest diagnostic count twice; items shown in the last 14 days are skipped unless nothing else is left (`pickItem()`). No completed module → no puzzle.
+- **Answer** — once per day. Right = **10 bonus points**, wrong = 0. The key and explanation are only sent after answering.
+- **Streak** — consecutive days with an answered puzzle (right or wrong), ending today, or yesterday while today is still open (`streakDays()`). A day opened but not answered counts as missed and resets the streak to 0. Bonus points are kept.
+- **Week strip** — the last seven days, oldest first; a day is filled when its puzzle was answered.
+- **Total bonus / bonus by topic** — sum of `puzzle_attempts.bonus_points`, overall and per `topic`.
 
 **Bonus points never change the level.** `classify()` ignores them on purpose, so a level cannot be earned by grinding puzzles.
 
@@ -91,5 +98,5 @@ An admin can preview New / Beginner / Intermediate. It is stored as `users.simul
 | Score progression | all finished `assessment_sessions` |
 | Modules completed | `progress.state = completed` |
 | Acceptance rate | `submissions.verdict` |
-| Daily puzzle, streak, bonus (Overview) | `server/src/data/puzzle.static.js` |
-| Streak, bonus (Settings) | `users.statistics` |
+| Daily puzzle, streak, bonus | `puzzle_attempts` via `server/src/services/puzzle.js` |
+| Streak, bonus (Settings) | `users.statistics` (copy of the above) |

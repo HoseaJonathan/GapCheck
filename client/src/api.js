@@ -91,6 +91,8 @@ export const api = {
   path: (level) => request(`/paths/${level}`),
   module: (id) => request(`/modules/${id}`),
   puzzle: () => request('/puzzle'),
+  /** Answers today's puzzle once; 409 when it is already answered or the day has turned over. */
+  answerPuzzle: (key) => request('/puzzle/answer', { method: 'POST', body: JSON.stringify({ key }) }),
   startSession: () => request('/sessions', { method: 'POST' }),
   finishSession: (id) => request(`/sessions/${id}/finish`, { method: 'POST' }),
   startModule: (id) => request(`/modules/${id}/start`, { method: 'POST' }),

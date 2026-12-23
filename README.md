@@ -427,7 +427,8 @@ login ulang. Tes (`npm test`) membuat secret acak sendiri per run lewat
 
 ## Data demo
 
-Bank soal berisi 15 soal (puzzle masih statis; keputusan A6 belum diambil).
+Bank soal berisi 15 soal. Daily Puzzle mengambil soal dari kuis modul yang sudah
+diselesaikan; seed tidak berisi riwayat puzzle, jadi semua akun mulai dari streak 0.
 Path beginner berisi 9 modul lengkap dengan kuis; path new dan intermediate
 masing-masing 2 modul contoh.
 Empat sesi pertama milik hosea hanyalah snapshot skor tanpa submission, supaya
@@ -477,7 +478,8 @@ server/src/judge/           penilai kode: index.js (judge, mode judge0/fake), ju
                             driver per soal), reference/ (solusi referensi), check.js (npm run judge:check),
                             fakeJudge0.js (hanya untuk unit test)
 judge0/                     image Judge0 1.13.1 + Node 22 + Express 4, judge0.conf
-server/src/data/            puzzle.static.js — data Daily Puzzle statis (sampai keputusan A6)
+server/src/puzzle.js        aturan Daily Puzzle: tanggal WIB, streak, pemilihan soal
+server/src/services/puzzle.js  soal harian, jawaban, dan statistik (koleksi puzzle_attempts)
 server/src/seed/            data contoh dan skrip `npm run seed`
 client/src/styles/tokens.css  design token (warna, skala tipografi, split sans/mono)
 client/src/screens/         Overview, Progress, Result, Module, Assessment, Puzzle
@@ -497,5 +499,5 @@ docs/DECISIONS.md           kontradiksi mockup vs BAB 3 + usulan revisi tabel
 | 6 Classification     | selesai dan teruji                                                                                                |
 | 7 Learning path      | selesai — penugasan otomatis dari level; modul terkunci berurutan (`requires`) dan asesmen ulang diatur server |
 | 8 Modules + progress | selesai — progres tersimpan, gating dan kuis bernilai (lulus ≥ 70%, ulang tanpa batas) berjalan di server       |
-| 9 Puzzle             | tampil, data statis —**belum disetujui masuk scope** (lihat DECISIONS.md)                                  |
+| 9 Puzzle             | selesai — satu soal PG per hari (WIB) dari kuis modul yang selesai, jawab sekali, streak, bonus +10 di luar level (A6) |
 | 10 Testing           | unit test selesai; matriks black box belum ditulis                                                                |

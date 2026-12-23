@@ -216,9 +216,10 @@ function Puzzle({ puzzle }) {
     <aside className="puzzle-card" aria-label={t('ov.puzzle.title')}>
       <div className="puzzle-card__top">
         <span className="label">{t('ov.puzzle.title').toUpperCase()}</span>
-        <span className="label puzzle-card__bonus">{t('ov.puzzle.bonus', { n: puzzle.bonus_points })}</span>
+        {puzzle.available && <span className="label puzzle-card__bonus">{t('ov.puzzle.bonus', { n: puzzle.bonus_points })}</span>}
       </div>
-      <div className="puzzle-card__topic">{puzzle.topic}</div>
+      {/* No completed module yet: no topic to show, so the card says how to unlock it. */}
+      <div className="puzzle-card__topic">{puzzle.available ? puzzle.topic : t('ov.puzzle.locked')}</div>
       <div className="puzzle-card__streak mono">
         <span className="puzzle-card__streak-n">{puzzle.streak_days}</span> {t('ov.puzzle.streakDays')}
         {puzzle.solved && <span className="label puzzle-card__done"> · {t('ov.puzzle.doneToday')}</span>}
@@ -232,7 +233,9 @@ function Puzzle({ puzzle }) {
           </li>
         ))}
       </ol>
-      <Link className="btn puzzle-card__btn" to="/puzzle">{puzzle.solved ? t('ov.puzzle.view') : t('ov.puzzle.solve')}</Link>
+      {puzzle.available
+        ? <Link className="btn puzzle-card__btn" to="/puzzle">{puzzle.solved ? t('ov.puzzle.view') : t('ov.puzzle.solve')}</Link>
+        : <Link className="btn puzzle-card__btn" to="/modules">{t('puzzle.toModules')}</Link>}
     </aside>
   );
 }

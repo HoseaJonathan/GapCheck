@@ -1,93 +1,159 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api, useApi } from '../api.js';
 import { Loading } from '../components/Bits.jsx';
 import { useI18n } from '../i18n/index.jsx';
 
 const hhmm = (s) => `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
 
+/*
+ * Daily Puzzle: one multiple-choice item a day (WIB) from the quiz of a module the
+ * learner completed. Answered once; the key and explanation arrive only with the answer.
+ * Server text (question, options, explanation) is translated by tc(), like every screen.
+ */
 export default function Puzzle() {
-  const { t } = useI18n();
-  const { data, loading } = useApi(() => api.puzzle(), []);
+  const { t, tc } = useI18n();
+  const [reloadKey, setReloadKey] = useState(0);
+  const { data, loading, error } = useApi(() => api.puzzle(), [reloadKey]);
+  // The POST response is kept raw and translated at render, so switching language still applies.
+  const [answer, setAnswer] = useState(null);
   const [choice, setChoice] = useState(null);
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  if (error && !data) return <div className="page"><p className="amber">{t('puzzle.loadError')}</p></div>;
   if (loading || !data) return <Loading />;
 
-  const p = data.puzzle;
-  const picked = choice ?? (p.solved ? p.chosen : null);
+  const view = answer ? tc(answer) : data;
+  const p = view.puzzle;
+  const s = view.stats;
+
+  const reload = () => {
+    setAnswer(null);
+    setChoice(null);
+    setReloadKey((k) => k + 1);
+  };
+
+  async function submit() {
+    setSending(true);
+    setFailed(false);
+    try {
+      setAnswer(await api.answerPuzzle(choice));
+    } catch (err) {
+      // 409: the day turned over or it was answered elsewhere. Show the current state instead of an error.
+      if (err.status === 409) reload();
+      else setFailed(true);
+    } finally {
+      setSending(false);
+    }
+  }
 
   return (
-    <div className="page" style={{ display: 'grid', gridTemplateColumns: '1fr 280px', gap: 'var(--space-7)' }}>
+    <div className="page puzzle-layout">
       <div>
-        <div className="row" style={{ gap: 'var(--space-4)' }}>
-          <span className="label label--ink">{p.date}</span>
-          <span className="label">{p.level.toUpperCase()}</span>
-          <span className="label">{p.topic.toUpperCase()}</span>
-          <span className="label label--green">+{t('puzzle.bonus', { n: p.bonus_points })}</span>
+        <div className="row" style={{ gap: 'var(--space-4)', flexWrap: 'wrap' }}>
+          <span className="label label--ink">{p?.date ?? ''}</span>
+          {p && <span className="label">{p.topic.toUpperCase()}</span>}
+          {p && <span className="label label--green">{t('puzzle.bonus', { n: p.bonus_points })}</span>}
         </div>
         <h1 style={{ marginTop: 12 }}>{t('ov.puzzle.title')}</h1>
 
-        {p.solved && (
-          <div className="callout callout--green" style={{ marginTop: 16 }}>
-            {t('puzzle.solved', { time: `${p.solve_time_seconds}s`, days: p.streak_days })}
+        {!p && (
+          <div className="callout" style={{ marginTop: 16 }}>
+            <p style={{ margin: '0 0 var(--space-3)' }}>{t('puzzle.locked')}</p>
+            <Link className="btn btn--sm" to="/modules">{t('puzzle.toModules')}</Link>
           </div>
         )}
 
-        <p style={{ marginTop: 20 }}>{p.prompt}</p>
-        <pre className="code">{p.buggy_code}</pre>
+        {p && (
+          <>
+            {p.module.title && <p className="faint" style={{ marginTop: 8 }}>{t('puzzle.fromModule', { title: p.module.title })}</p>}
+            {p.question ? <p className="puzzle-question">{p.question}</p> : <p className="faint">{t('puzzle.missingItem')}</p>}
 
-        <div className="stack">
-          {p.options.map((o) => {
-            const isPicked = picked === o.key;
-            const correct = o.key === p.correct_answer;
-            const tone = !isPicked ? 'var(--rule)' : correct ? 'var(--green)' : 'var(--amber)';
-            return (
-              <button key={o.key} onClick={() => setChoice(o.key)}
-                style={{ textAlign: 'left', background: 'transparent', border: `1px solid ${tone}`, borderRadius: 6, padding: '10px 14px', cursor: 'pointer', font: 'inherit' }}>
-                <span className="mono faint" style={{ marginRight: 10 }}>{o.key.toUpperCase()}</span>{o.text}
-              </button>
-            );
-          })}
-        </div>
+            <div className="stack" role={p.answered ? undefined : 'group'} aria-label={p.answered ? undefined : t('ov.puzzle.title')}>
+              {p.options.map((o) => (
+                <button key={o.key} type="button" className={`puzzle-option ${optionTone(p, choice, o.key)}`}
+                  aria-pressed={p.answered ? undefined : choice === o.key}
+                  disabled={p.answered || sending} onClick={() => setChoice(o.key)}>
+                  <span className="mono faint puzzle-option__key">{o.key.toUpperCase()}</span>{o.text}
+                </button>
+              ))}
+            </div>
 
-        {picked && (
-          <div className="callout callout--green" style={{ marginTop: 16 }}>{p.explanation}</div>
+            {!p.answered && (
+              <div className="row" style={{ marginTop: 16, gap: 'var(--space-4)', flexWrap: 'wrap' }}>
+                <button type="button" className="btn" disabled={!choice || sending} onClick={submit}>
+                  {sending ? t('puzzle.sending') : t('puzzle.submit')}
+                </button>
+                {failed && <span className="amber" role="alert">{t('puzzle.error')}</span>}
+              </div>
+            )}
+
+            {p.answered && (
+              <div className={`callout${p.correct ? ' callout--green' : ''}`} style={{ marginTop: 16 }} role="status">
+                <strong>
+                  {p.correct
+                    ? t('puzzle.correct', { n: p.earned_points })
+                    : t('puzzle.wrong', { key: (p.correct_answer ?? '?').toUpperCase() })}
+                </strong>
+                {p.explanation && <p style={{ margin: 'var(--space-2) 0 0' }}>{p.explanation}</p>}
+              </div>
+            )}
+          </>
         )}
+
+        <p className="faint" style={{ marginTop: 16, fontSize: 'var(--text-sm)' }}>{t('puzzle.levelNote')}</p>
       </div>
 
       <aside>
         <div className="label label--ink">{t('puzzle.thisWeek')}</div>
+        <div className="metric" style={{ fontSize: 'var(--text-lg)', marginTop: 8 }}>{t('puzzle.streak', { n: s.streak_days })}</div>
         <div className="week" style={{ marginTop: 10 }}>
-          {p.week_strip.map((on, i) => (
+          {s.week_strip.map((on, i) => (
             <span key={i} className="week__day" style={{ background: on ? 'var(--green)' : 'var(--locked-soft)' }} />
           ))}
         </div>
         <div className="faint mono" style={{ fontSize: 'var(--text-sm)', marginTop: 10 }}>
-          {t('puzzle.nextReset', { time: hhmm(p.next_reset_in_seconds) })}
+          {t('puzzle.nextReset', { time: hhmm(s.next_reset_in_seconds) })}
         </div>
 
         <hr className="rule" />
         <div className="label label--ink">{t('puzzle.totalBonus')}</div>
-        <div className="metric" style={{ fontSize: 'var(--text-xl)', marginTop: 8 }}>{p.total_bonus_points}</div>
+        <div className="metric" style={{ fontSize: 'var(--text-xl)', marginTop: 8 }}>{s.total_bonus_points}</div>
 
-        <div className="label label--ink" style={{ marginTop: 24 }}>{t('puzzle.byTopic')}</div>
-        <div className="stack" style={{ marginTop: 10 }}>
-          {p.bonus_by_topic.map((t) => (
-            <div key={t.topic} className="row" style={{ justifyContent: 'space-between', fontSize: 'var(--text-sm)' }}>
-              <span className="mono">{t.topic}</span><span className="mono faint">{t.points}</span>
+        {s.bonus_by_topic.length > 0 && (
+          <>
+            <div className="label label--ink" style={{ marginTop: 24 }}>{t('puzzle.byTopic')}</div>
+            <div className="stack" style={{ marginTop: 10, gap: 'var(--space-2)' }}>
+              {s.bonus_by_topic.map((b) => (
+                <div key={b.topic} className="row" style={{ justifyContent: 'space-between', fontSize: 'var(--text-sm)' }}>
+                  <span className="mono">{b.topic}</span><span className="mono faint">{b.points}</span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </>
+        )}
 
         <div className="label label--ink" style={{ marginTop: 24 }}>{t('puzzle.recent')}</div>
-        <div className="stack" style={{ marginTop: 10 }}>
-          {p.recent.map((r) => (
-            <div key={r.date} className="row" style={{ justifyContent: 'space-between', fontSize: 'var(--text-sm)' }}>
+        <div className="stack" style={{ marginTop: 10, gap: 'var(--space-2)' }}>
+          {s.recent.length === 0 && <span className="faint" style={{ fontSize: 'var(--text-sm)' }}>{t('puzzle.noHistory')}</span>}
+          {s.recent.map((r) => (
+            <div key={r.date} className="row" style={{ justifyContent: 'space-between', gap: 'var(--space-3)', fontSize: 'var(--text-sm)' }}>
               <span className="mono faint">{r.date}</span>
-              <span className="mono">{r.solve_time_seconds}s</span>
-              <span className={`mono ${r.misses ? 'amber' : 'faint'}`}>{t('puzzle.miss', { n: r.misses })}</span>
+              <span className="mono">{r.topic}</span>
+              <span className={`mono ${r.correct ? 'green' : 'amber'}`}>{t(r.correct ? 'puzzle.result.right' : 'puzzle.result.wrong')}</span>
             </div>
           ))}
         </div>
       </aside>
     </div>
   );
+}
+
+/** Before answering: the picked option is highlighted. After: the key is green, a wrong pick amber. */
+function optionTone(p, choice, key) {
+  if (!p.answered) return choice === key ? 'is-picked' : '';
+  if (key === p.correct_answer) return 'is-correct';
+  if (key === p.chosen) return 'is-wrong';
+  return '';
 }

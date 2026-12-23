@@ -173,6 +173,20 @@ A5; ia membatasi ruang lingkupnya. Rumusan A5 "modul terbuka kalau prasyaratnya
 
 ### A6. Daily Puzzle sebagai fitur penuh
 
+**Diputuskan 2026-12-23: masuk scope.** Diterapkan di branch `feat/daily-puzzle`;
+spec `docs/superpowers/specs/2026-12-23-daily-puzzle-design.md`.
+
+- Soal: satu item kuis per hari (WIB) dari modul yang sudah diselesaikan
+  pengguna; topik terlemah diagnostik terakhir berbobot 2; item 14 hari
+  terakhir tidak diulang. Bank soal diagnostik tidak pernah dipakai.
+- Jawab sekali per hari. Benar = 10 poin bonus, salah = 0.
+- Streak = hari berturut-turut yang puzzle-nya dijawab (benar atau salah);
+  satu hari terlewat mereset streak ke 0, poin tetap.
+- Bonus di luar klasifikasi, sesuai A2.
+- Subbab BAB 3 masih perlu ditulis.
+
+Catatan awal:
+
 - Di mockup: streak, 340 poin bonus, bonus per topik, soal diambil dari dua
   topik terlemah, melewatkan satu hari mereset streak tetapi poin tetap.
   Di BAB 3: item nomor 5 pada flowchart, tanpa narasi sama sekali.
@@ -314,8 +328,11 @@ jumlah percobaan sampai lulus dapat dihitung untuk BAB 4. Indeks:
 
 ### C7. Tabel baru `puzzles` dan `puzzle_attempts`
 
-Hanya ditambahkan apabila keputusan pada butir A6 adalah mempertahankan fitur
-Daily Puzzle dalam scope.
+A6 diputuskan masuk scope, tetapi hanya `puzzle_attempts` yang ditambahkan:
+satu baris per pengguna per hari (`user_id`, `date`, `module_id`, `item_index`,
+`topic`, `chosen`, `correct`, `bonus_points`, `served_at`, `answered_at`; unik
+pada `user_id` + `date`). Koleksi `puzzles` tidak diperlukan karena soal
+dirujuk langsung dari kuis modul.
 
 ---
 
