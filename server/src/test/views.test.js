@@ -151,7 +151,11 @@ describe('result, progress and overview computed from the database', () => {
     assert.deepEqual(b.in_progress.map((m) => m.order), [2]);
     assert.equal(b.in_progress[0].progress_percent, 50);
     assert.deepEqual(b.path_steps.map((s) => s.module_count), [4, 3, 2]);
-    assert.equal(b.puzzle.streak_days, 7);
+    assert.equal(b.puzzle.available, true);
+    assert.equal(b.puzzle.streak_days, 0);
+    assert.equal(b.puzzle.week_strip.length, 7);
+    assert.equal(b.puzzle.solved, false);
+    assert.equal(b.puzzle.bonus_points, 10);
     // Module 1 was passed before the last sitting, so it cannot open the checkpoint alone.
     assert.deepEqual(b.retake, HOSEA_RETAKE);
   });
@@ -166,7 +170,11 @@ describe('result, progress and overview computed from the database', () => {
     assert.equal(res.body.weighted_score, null);
     assert.deepEqual(res.body.in_progress, []);
     assert.deepEqual(res.body.path_steps, []);
-    assert.ok(res.body.puzzle);
+    // No completed module: no puzzle, but the card (and the header streak) stays.
+    assert.equal(res.body.puzzle.available, false);
+    assert.equal(res.body.puzzle.topic, null);
+    assert.equal(res.body.puzzle.streak_days, 0);
+    assert.equal(res.body.puzzle.week_strip.length, 7);
     assert.deepEqual(res.body.retake, FIRST_DIAGNOSTIC);
   });
 

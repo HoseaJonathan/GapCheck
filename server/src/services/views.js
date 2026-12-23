@@ -2,13 +2,13 @@ import { HttpError } from '../errors.js';
 import { GAP_TOPIC_THRESHOLD } from '../config.js';
 import { acceptanceRate, bloomBreakdown, narrative, scoreDeltas, sessionLabels, weakestAnswered } from '../analytics.js';
 import { THRESHOLDS } from '../scoring.js';
-import { puzzle } from '../data/puzzle.static.js';
 import AssessmentSession from '../models/AssessmentSession.js';
 import Progress from '../models/Progress.js';
 import Submission from '../models/Submission.js';
 import User from '../models/User.js';
 import { lockStates, nextModule } from '../learning.js';
 import { calloutModule, loadLatestAnalysis } from './analysis.js';
+import { puzzleCard } from './puzzle.js';
 import { OUTLINE, loadPath, progressMap, stepsWithCounts, withProgress } from './modules.js';
 import { retakeFor } from './progression.js';
 import { isAdminUser, levelsOf } from './admin.js';
@@ -258,10 +258,7 @@ export async function getOverview(userId) {
         };
       })
       : [],
-    puzzle: {
-      date: puzzle.date, topic: puzzle.topic, bonus_points: puzzle.bonus_points,
-      streak_days: puzzle.streak_days, week_strip: puzzle.week_strip, solved: puzzle.solved,
-    },
+    puzzle: await puzzleCard(userId),
     retake,
   };
 }
